@@ -38,7 +38,10 @@ serde_json = "1"
 serde_yaml = "0.9"
 
 # Audio playback lives entirely in Rust (rodio) so OBS window capture works.
-rodio = "0.20"
+# 0.23 brings cpal 0.18, whose default-device stream reports when the system
+# default output changes or goes away (audio.rs reopens on it). Only MP3 clips
+# are played, so the other decoders and recording stay off.
+rodio = { version = "0.23", default-features = false, features = ["playback", "mp3"] }
 
 # HTTP proxy cache: SQLite holds the ETag/body store (bundled so no system
 # libsqlite3 is needed on any build host), flate2 does the max-level gzip that
