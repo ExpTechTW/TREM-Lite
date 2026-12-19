@@ -1,9 +1,10 @@
-//! Predicted intensity from the ML model YuYu1015-IntensityGMM-TW-45k-v1
-//! (`intensity_ml_v1.onnx`, MD5 930ddd3c — the same file as cwa-eew-web's
-//! models/intensity_ml_v1.onnx and rts-server-go's resource/intensity_ml_v1.onnx).
+//! Predicted intensity from the ML model v2 (`intensity_ml_v2.onnx`, SHA-256
+//! dd81a73e82a0… — the same file as cwa-eew-web's models/intensity_ml_v2.onnx
+//! and rts-server-go's resource/intensity_ml_v2.onnx).
 //!
-//! The model is a physics formula plus four gradient-boosted tree ensembles
-//! (XGBoost + LightGBM for PGA and for PGV, 700 trees each). From a 10-value
+//! The model is a physics formula (near-source saturation, magnitude-dependent
+//! spreading, anelastic and depth terms) plus four gradient-boosted tree
+//! ensembles (XGBoost + LightGBM for PGA and for PGV, 400 trees each). From a 10-value
 //! feature row it predicts PGA (gal) and PGV (cm/s); the town's level is the
 //! higher of the two classified on CWA's bounds.
 //!
@@ -13,8 +14,12 @@
 //! and keeps it with the app's data, checked against its SHA-256 each time it
 //! is read. Every op runs the way single-threaded onnxruntime runs it — f32
 //! throughout, tree leaves summed in tree order with the base value last, no
-//! fused multiply-adds, and `Exp` as MLAS's kernel — so PGA and PGV come out
-//! bit-identical to onnxruntime (checked against it in the tests below).
+//! fused multiply-adds, and `Exp` as MLAS's kernel — except `Log`, which is the
+//! correctly rounded f32 log where onnxruntime's depends on batch size and CPU
+//! (see [`log_f32`]). PGA and PGV are bit-identical to the reference in
+//! testdata/ml_intensity_golden.json (trees and Exp from onnxruntime, the rest
+//! exactly rounded; shared with trem-native-rust, rts-server-go and DPIP) and
+//! within a few dozen ulp (~2e-6) of onnxruntime's own answer.
 //!
 //! Loading is strict: any op, attribute or tree shape this evaluator does not
 //! implement is rejected rather than approximated.
@@ -28,16 +33,18 @@ use sha2::{Digest, Sha256};
 use tauri_plugin_http::reqwest;
 
 /// The file's name, in the web build (packages/core/static/models) and here.
-const FILE: &str = "intensity_ml_v1.onnx";
+const FILE: &str = "intensity_ml_v2.onnx";
+/// Earlier models this app downloaded, removed from the data directory.
+const OLD_FILES: [&str; 1] = ["intensity_ml_v1.onnx"];
 /// Where it is fetched from, in order: the web build on GitHub Pages, then the
 /// repository's copy through jsDelivr.
 const SOURCES: [&str; 2] = [
-    "https://exptechtw.github.io/TREM-Lite/models/intensity_ml_v1.onnx",
-    "https://cdn.jsdelivr.net/gh/ExpTechTW/TREM-Lite@main/packages/core/static/models/intensity_ml_v1.onnx",
+    "https://exptechtw.github.io/TREM-Lite/models/intensity_ml_v2.onnx",
+    "https://cdn.jsdelivr.net/gh/ExpTechTW/TREM-Lite@main/packages/core/static/models/intensity_ml_v2.onnx",
 ];
 /// The file's SHA-256. Anything else — a truncated download, an error page, a
 /// different model — is not used.
-const SHA256: &str = "cf2969c816d64413d12d9fa3949e34424529189cc395ca718c8421188ddb5517";
+const SHA256: &str = "dd81a73e82a0c2b66f82261d988bcffcec431ad1f3aa9caba8510db8a0c245b1";
 /// How long to wait before trying the download again, offline or on error.
 const RETRY: Duration = Duration::from_secs(60);
 
@@ -76,6 +83,9 @@ fn sha256_matches(bytes: &[u8]) -> bool {
 /// a first launch offline gets the model once it is back online.
 pub async fn prepare(dir: PathBuf, client: reqwest::Client) {
     let path = dir.join(FILE);
+    for old in OLD_FILES {
+        let _ = std::fs::remove_file(dir.join(old));
+    }
     loop {
         let bytes = match std::fs::read(&path) {
             Ok(b) if sha256_matches(&b) => Some(b),
@@ -422,8 +432,12 @@ enum Arg {
 enum Op {
     Gather { feat: usize },
     Add(Arg, Arg),
+    Sub(Arg, Arg),
     Mul(Arg, Arg),
+    Min(Arg, Arg),
+    Max(Arg, Arg),
     Exp(Arg),
+    Log(Arg),
     Copy(Arg),
     Trees(Forest),
 }
@@ -487,8 +501,12 @@ fn compile(g: &Graph) -> Result<Model, String> {
                 }
             }
             ("", "Add") => Op::Add(arg(&cols, input_at(0)?)?, arg(&cols, input_at(1)?)?),
+            ("", "Sub") => Op::Sub(arg(&cols, input_at(0)?)?, arg(&cols, input_at(1)?)?),
             ("", "Mul") => Op::Mul(arg(&cols, input_at(0)?)?, arg(&cols, input_at(1)?)?),
+            ("", "Min") => Op::Min(arg(&cols, input_at(0)?)?, arg(&cols, input_at(1)?)?),
+            ("", "Max") => Op::Max(arg(&cols, input_at(0)?)?, arg(&cols, input_at(1)?)?),
             ("", "Exp") => Op::Exp(arg(&cols, input_at(0)?)?),
+            ("", "Log") => Op::Log(arg(&cols, input_at(0)?)?),
             ("", "Identity") => Op::Copy(arg(&cols, input_at(0)?)?),
             ("ai.onnx.ml", "TreeEnsembleRegressor") => {
                 if input_at(0)? != input {
@@ -551,10 +569,20 @@ impl Model {
                 Op::Add(a, b) => (0..n)
                     .map(|i| get(&cols, *a, i) + get(&cols, *b, i))
                     .collect(),
+                Op::Sub(a, b) => (0..n)
+                    .map(|i| get(&cols, *a, i) - get(&cols, *b, i))
+                    .collect(),
                 Op::Mul(a, b) => (0..n)
                     .map(|i| get(&cols, *a, i) * get(&cols, *b, i))
                     .collect(),
+                Op::Min(a, b) => (0..n)
+                    .map(|i| ort_min(get(&cols, *a, i), get(&cols, *b, i)))
+                    .collect(),
+                Op::Max(a, b) => (0..n)
+                    .map(|i| ort_max(get(&cols, *a, i), get(&cols, *b, i)))
+                    .collect(),
                 Op::Exp(a) => (0..n).map(|i| mlas_exp(get(&cols, *a, i))).collect(),
+                Op::Log(a) => (0..n).map(|i| log_f32(get(&cols, *a, i))).collect(),
                 Op::Copy(a) => (0..n).map(|i| get(&cols, *a, i)).collect(),
                 Op::Trees(f) => f.eval(rows),
             };
@@ -781,6 +809,38 @@ fn next_down(x: f32) -> f32 {
     f32::from_bits(if x > 0.0 { b - 1 } else { b + 1 })
 }
 
+/// onnxruntime's f32 Min: NaN in either operand gives NaN (`f32::min` would
+/// return the other operand).
+fn ort_min(a: f32, b: f32) -> f32 {
+    if a.is_nan() || b.is_nan() {
+        f32::NAN
+    } else if b < a {
+        b
+    } else {
+        a
+    }
+}
+
+/// onnxruntime's f32 Max, NaN-propagating like [`ort_min`].
+fn ort_max(a: f32, b: f32) -> f32 {
+    if a.is_nan() || b.is_nan() {
+        f32::NAN
+    } else if a < b {
+        b
+    } else {
+        a
+    }
+}
+
+/// The correctly rounded f32 logarithm: the f64 `ln` is within an ulp of exact,
+/// so rounding it to f32 rounds the exact value (except within 2^-29 of an f32
+/// tie). onnxruntime's Log is Eigen's — a vectorised polynomial for whole SIMD
+/// packets and `std::log` for the tail — so its last bit depends on the batch
+/// size, the CPU and the build's FMA use; it is within an ulp of this.
+fn log_f32(x: f32) -> f32 {
+    (x as f64).ln() as f32
+}
+
 /// onnxruntime's f32 Exp: MLAS `MlasComputeExpF32Kernel`
 /// (onnxruntime/core/mlas/lib/compute.cpp), constants and operation order as
 /// there, every multiply-add fused as the kernel's `MlasMultiplyAddFloat32x4`
@@ -831,7 +891,7 @@ fn mlas_exp(x: f32) -> f32 {
 #[cfg(test)]
 pub fn load_for_tests() -> &'static Model {
     const ONNX: &[u8] =
-        include_bytes!("../../../../packages/core/static/models/intensity_ml_v1.onnx");
+        include_bytes!("../../../../packages/core/static/models/intensity_ml_v2.onnx");
     assert!(sha256_matches(ONNX), "the model in the repository changed");
     MODEL.get_or_init(|| parse_model(ONNX).and_then(|g| compile(&g)).unwrap())
 }
@@ -840,8 +900,9 @@ pub fn load_for_tests() -> &'static Model {
 mod tests {
     use super::*;
 
-    /// onnxruntime's own output for the embedded model
-    /// (testdata/ml_intensity_golden.py, single-threaded).
+    /// The reference output for the embedded model
+    /// (testdata/ml_intensity_golden.py: onnxruntime's trees and Exp,
+    /// single-threaded, the rest exactly rounded).
     #[derive(serde::Deserialize)]
     struct Case {
         mag: f64,
@@ -868,6 +929,18 @@ mod tests {
     }
 
     #[test]
+    fn min_max_propagate_nan_and_log_is_exact() {
+        assert!(ort_min(f32::NAN, 1.0).is_nan() && ort_min(1.0, f32::NAN).is_nan());
+        assert!(ort_max(f32::NAN, 1.0).is_nan() && ort_max(1.0, f32::NAN).is_nan());
+        assert_eq!((ort_min(-1.0, 2.0), ort_max(-1.0, 2.0)), (-1.0, 2.0));
+        assert_eq!(log_f32(0.0), f32::NEG_INFINITY);
+        assert!(log_f32(-1.0).is_nan());
+        assert_eq!(log_f32(1.0), 0.0);
+        assert_eq!(log_f32(2.0), std::f32::consts::LN_2);
+        assert_eq!(log_f32(10.0), std::f32::consts::LN_10);
+    }
+
+    #[test]
     fn model_compiles_to_four_ensembles() {
         let m = load_for_tests();
         let forests: Vec<&Forest> = m
@@ -882,12 +955,12 @@ mod tests {
             })
             .collect();
         assert_eq!(forests.len(), 4);
-        assert!(forests.iter().all(|f| f.roots.len() == 700));
+        assert!(forests.iter().all(|f| f.roots.len() == 400));
     }
 
-    /// Fed onnxruntime's exact input rows, PGA and PGV must match to the bit.
+    /// Fed the reference's exact input rows, PGA and PGV must match to the bit.
     #[test]
-    fn bit_identical_to_onnxruntime() {
+    fn bit_identical_to_reference() {
         let g = golden();
         let rows: Vec<Row> = g
             .cases

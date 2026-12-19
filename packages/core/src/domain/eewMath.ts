@@ -1,12 +1,15 @@
 /**
- * EEW predicted intensity per town, from the ML model v1
- * (intensity_ml_v1.onnx).
+ * EEW predicted intensity per town, from the ML model v2
+ * (intensity_ml_v2.onnx).
  *
  * On desktop it runs in Rust (src-tauri/src/math.rs, ml_intensity.rs), which
  * downloads the model on first launch. On the web it runs in a worker
  * (mlWorker.ts, mlIntensity.ts — the same evaluator, to the bit): the model
  * comes from the web build itself (packages/core/static/models), is checked
  * against its SHA-256 and kept in Cache Storage, so it is downloaded once.
+ *
+ * static/models keeps intensity_ml_v1.onnx too: desktop builds before v2 and
+ * DPIP download it from GitHub Pages / jsDelivr by that name.
  */
 import { invoke } from "@tauri-apps/api/core";
 
@@ -38,7 +41,9 @@ export function eewAreaIntensity(lat: number, lon: number, depth: number, mag: n
 // ─── Web ─────────────────────────────────────────────────────────────────────
 
 const log = createLogger("ml");
-const MODEL_URL = `${import.meta.env.BASE_URL}models/intensity_ml_v1.onnx`;
+const MODEL_URL = `${import.meta.env.BASE_URL}models/intensity_ml_v2.onnx`;
+/** Earlier models kept in Cache Storage, dropped on the next start. */
+const OLD_URLS = [`${import.meta.env.BASE_URL}models/intensity_ml_v1.onnx`];
 const CACHE = "trem-models";
 /** How long to wait before trying the download again. */
 const RETRY_MS = 60_000;
@@ -57,6 +62,7 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 /** The model's bytes: the kept copy if it is intact, else a fresh download, kept. */
 async function modelBytes(): Promise<Uint8Array> {
   const cache = await caches.open(CACHE).catch(() => null);
+  for (const url of OLD_URLS) void cache?.delete(url).catch(() => {});
   const kept = await cache?.match(MODEL_URL);
   if (kept) {
     const bytes = new Uint8Array(await kept.arrayBuffer());

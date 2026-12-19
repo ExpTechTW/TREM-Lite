@@ -1,5 +1,5 @@
 /**
- * The intensity model (ML v1, `intensity_ml_v1.onnx`) for the web: the desktop
+ * The intensity model (ML v2, `intensity_ml_v2.onnx`) for the web: the desktop
  * evaluator (src-tauri/src/ml_intensity.rs) ported op for op, so a browser
  * predicts what the desktop does, to the bit.
  *
@@ -13,6 +13,12 @@
  *     the precision, so the double rounding is harmless);
  *   * a fused multiply-add, which MLAS's Exp kernel uses, is emulated exactly:
  *     the f64 sum rounded to odd, then to f32 (`fma32`);
+ *   * Min / Max propagate NaN, as onnxruntime's do;
+ *   * Log is the correctly rounded f32 log, `fround(Math.log(x))`, where
+ *     onnxruntime's depends on batch size and CPU (see ml_intensity.rs
+ *     `log_f32`): bit-identical to the shared reference
+ *     (src-tauri/testdata/ml_intensity_golden.json), within ~2e-6 of
+ *     onnxruntime;
  *   * trees are summed in tree order with the base value last.
  *
  * Loading is strict: an op, attribute or tree shape this does not implement is
@@ -21,7 +27,7 @@
 export const N_FEAT = 10;
 
 /** SHA-256 of the file. Anything else is not used (see ml_intensity.rs). */
-export const MODEL_SHA256 = "cf2969c816d64413d12d9fa3949e34424529189cc395ca718c8421188ddb5517";
+export const MODEL_SHA256 = "dd81a73e82a0c2b66f82261d988bcffcec431ad1f3aa9caba8510db8a0c245b1";
 
 /** The radius the training features used, not the app's 6371.008. */
 const EARTH_KM = 6371.0;
@@ -338,8 +344,8 @@ type Arg = { c: number } | { col: number };
 
 type Op =
   | { kind: "gather"; feat: number }
-  | { kind: "add" | "mul"; a: Arg; b: Arg }
-  | { kind: "exp" | "copy"; a: Arg }
+  | { kind: "add" | "sub" | "mul" | "min" | "max"; a: Arg; b: Arg }
+  | { kind: "exp" | "log" | "copy"; a: Arg }
   | { kind: "trees"; forest: Forest };
 
 export interface Model {
@@ -347,6 +353,23 @@ export interface Model {
   nCols: number;
   pga: number;
   pgv: number;
+}
+
+const BINARY: Record<string, "add" | "sub" | "mul" | "min" | "max"> = {
+  "/Add": "add",
+  "/Sub": "sub",
+  "/Mul": "mul",
+  "/Min": "min",
+  "/Max": "max",
+};
+const UNARY: Record<string, "exp" | "log" | "copy"> = { "/Exp": "exp", "/Log": "log", "/Identity": "copy" };
+
+/** onnxruntime's Min / Max: NaN in either operand gives NaN. */
+function ortMin(a: number, b: number): number {
+  return a !== a || b !== b ? NaN : b < a ? b : a;
+}
+function ortMax(a: number, b: number): number {
+  return a !== a || b !== b ? NaN : a < b ? b : a;
 }
 
 export function loadModel(bytes: Uint8Array): Model {
@@ -383,10 +406,10 @@ function compile(g: Graph): Model {
         throw new Error(`onnx: Gather index ${JSON.stringify(idx)} out of range`);
       }
       op = { kind: "gather", feat: idx[0] };
-    } else if (kind === "/Add" || kind === "/Mul") {
-      op = { kind: kind === "/Add" ? "add" : "mul", a: arg(inputAt(0)), b: arg(inputAt(1)) };
-    } else if (kind === "/Exp" || kind === "/Identity") {
-      op = { kind: kind === "/Exp" ? "exp" : "copy", a: arg(inputAt(0)) };
+    } else if (kind in BINARY) {
+      op = { kind: BINARY[kind], a: arg(inputAt(0)), b: arg(inputAt(1)) };
+    } else if (kind in UNARY) {
+      op = { kind: UNARY[kind], a: arg(inputAt(0)) };
     } else if (kind === "ai.onnx.ml/TreeEnsembleRegressor") {
       if (inputAt(0) !== input) throw new Error(`onnx: trees must read the graph input ${JSON.stringify(input)}`);
       op = { kind: "trees", forest: compileForest(n.attrs) };
@@ -419,11 +442,24 @@ export function predict(model: Model, rows: Float32Array, n: number): { pga: Flo
       case "add":
         for (let i = 0; i < n; i++) col[i] = get(op.a, i) + get(op.b, i);
         break;
+      case "sub":
+        for (let i = 0; i < n; i++) col[i] = get(op.a, i) - get(op.b, i);
+        break;
       case "mul":
         for (let i = 0; i < n; i++) col[i] = get(op.a, i) * get(op.b, i);
         break;
+      case "min":
+        for (let i = 0; i < n; i++) col[i] = ortMin(get(op.a, i), get(op.b, i));
+        break;
+      case "max":
+        for (let i = 0; i < n; i++) col[i] = ortMax(get(op.a, i), get(op.b, i));
+        break;
       case "exp":
         for (let i = 0; i < n; i++) col[i] = mlasExp(get(op.a, i));
+        break;
+      case "log":
+        // Float32Array rounds the f64 log once: the correctly rounded f32 log.
+        for (let i = 0; i < n; i++) col[i] = Math.log(get(op.a, i));
         break;
       case "copy":
         for (let i = 0; i < n; i++) col[i] = get(op.a, i);
