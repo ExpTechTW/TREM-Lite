@@ -232,7 +232,9 @@ mod tests {
     }
 
     /// The whole town table against onnxruntime's levels for the same events,
-    /// through region.bin rather than the golden file's own coordinates.
+    /// through region.bin rather than the golden file's own coordinates. The
+    /// reference's maps grade by the higher of the two classes; the levels
+    /// shown are CWA's rule on the same PGA and PGV.
     #[test]
     fn town_levels_match_onnxruntime() {
         #[derive(serde::Deserialize)]
@@ -250,13 +252,27 @@ mod tests {
         let g: Golden =
             serde_json::from_str(include_str!("../testdata/ml_intensity_golden.json")).unwrap();
         assert!(!g.fields.is_empty());
-        ml_intensity::load_for_tests();
+        let model = ml_intensity::load_for_tests();
         for f in g.fields {
             let r = area_intensity(f.lat, f.lon, f.depth, f.mag).unwrap();
             assert_eq!(r.area.len(), f.levels.len());
-            for (code, want) in f.levels {
-                let got = r.area[&code.parse::<i64>().unwrap()].level;
-                assert_eq!(got, want, "M{} town {code}", f.mag);
+            let rows: Vec<ml_intensity::Row> = towns()
+                .iter()
+                .map(|t| ml_intensity::features(f.mag, f.depth, f.lat, f.lon, t.lat_deg, t.lon_deg))
+                .collect();
+            let (pga, pgv) = model.predict(&rows);
+            for (i, t) in towns().iter().enumerate() {
+                let want = f.levels[&t.code.to_string()];
+                let higher = ml_intensity::pga_class(pga[i]).max(ml_intensity::pgv_class(pgv[i]));
+                assert_eq!(higher, want, "M{} town {}", f.mag, t.code);
+                let got = r.area[&t.code].level;
+                assert_eq!(
+                    got,
+                    ml_intensity::level(pga[i], pgv[i]),
+                    "M{} town {} level",
+                    f.mag,
+                    t.code
+                );
             }
         }
     }

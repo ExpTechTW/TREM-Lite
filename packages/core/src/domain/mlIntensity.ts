@@ -4,8 +4,8 @@
  * predicts what the desktop does, to the bit.
  *
  * The model is a physics formula plus four gradient-boosted tree ensembles; a
- * 10-value feature row gives PGA (gal) and PGV (cm/s), and the town's level is
- * the higher of the two on CWA's bounds. Everything runs in f32 the way
+ * 10-value feature row gives PGA (gal) and PGV (cm/s), and the town's level
+ * comes from those by CWA's official rule (see level). Everything runs in f32 the way
  * single-threaded onnxruntime runs it:
  *
  *   * each value is stored in a Float32Array, which rounds it — for one add or
@@ -66,10 +66,25 @@ export function features(
   row.set([mag, depth, dist, lnR, evLat, evLon, tLat, tLon, Math.sin(az), Math.cos(az)], at);
 }
 
-/** CWA level (0-9) for a predicted PGA and PGV: the higher classification. */
+const classify = (v: number, bounds: number[]) => bounds.filter((b) => v >= b).length;
+
+/** How many of CWA's PGA bounds a predicted PGA (gal) reaches, 0-9; NaN reaches none. */
+export const pgaClass = (pga: number): number => classify(pga, PGA_BOUNDS);
+
+/** How many of CWA's PGV bounds a predicted PGV (cm/s) reaches, 0-9; NaN reaches none. */
+export const pgvClass = (pgv: number): number => classify(pgv, PGV_BOUNDS);
+
+/**
+ * CWA level (0-9) for a predicted PGA and PGV by CWA's official rule — the one
+ * dpip-server-go grades its pushes with and cwa-eew-web compares against CWA's
+ * reports with: below 5弱 (PGA under 80 gal) PGA decides alone; from there PGV
+ * decides, never below 4. The higher of the two instead would put a town at 5弱
+ * whenever PGA reaches 80 gal, however small PGV is — a PGA the model gives
+ * small nearby quakes, which CWA grades 4.
+ */
 export function level(pga: number, pgv: number): number {
-  const classify = (v: number, bounds: number[]) => bounds.filter((b) => v >= b).length;
-  return Math.max(classify(pga, PGA_BOUNDS), classify(pgv, PGV_BOUNDS));
+  const a = pgaClass(pga);
+  return a < 5 ? a : Math.max(pgvClass(pgv), 4);
 }
 
 // ─── f32 bits ────────────────────────────────────────────────────────────────
