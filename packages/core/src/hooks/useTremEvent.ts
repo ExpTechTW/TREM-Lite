@@ -2,15 +2,21 @@ import { useEffect, useRef, useState } from "react";
 
 import { events, type TremEvents } from "@/lib/events";
 
-/** Subscribe a React component to a bus event for its lifetime. */
+/** Listen to several events with one handler; returns what ends it. */
+function subscribe<K extends keyof TremEvents>(types: K[], handler: (payload: TremEvents[K]) => void): () => void {
+  for (const type of types) events.on(type, handler);
+  return () => {
+    for (const type of types) events.off(type, handler);
+  };
+}
+
+/** Subscribe a React component to a bus event for its lifetime, with the first render's `handler`. */
 export function useTremEvent<K extends keyof TremEvents>(
   type: K,
   handler: (payload: TremEvents[K]) => void,
 ): void {
   useEffect(() => {
-    const h = handler as (p: unknown) => void;
-    events.on(type, h as never);
-    return () => events.off(type, h as never);
+    return subscribe([type], handler);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type]);
 }
@@ -22,11 +28,7 @@ export function useTremEvent<K extends keyof TremEvents>(
 export function useRerenderOn<K extends keyof TremEvents>(...types: K[]): void {
   const [, setN] = useState(0);
   useEffect(() => {
-    const h = () => setN((n) => n + 1);
-    for (const t of types) events.on(t, h as never);
-    return () => {
-      for (const t of types) events.off(t, h as never);
-    };
+    return subscribe(types, () => setN((n) => n + 1));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [types.join("|")]);
 }
@@ -41,26 +43,21 @@ export function useRerenderIf<K extends keyof TremEvents>(signature: () => strin
   const [, setN] = useState(0);
   const sig = useRef("");
   useEffect(() => {
-    const h = () => {
+    return subscribe(types, () => {
       const next = signature();
       if (next === sig.current) return;
       sig.current = next;
       setN((n) => n + 1);
-    };
-    for (const t of types) events.on(t, h as never);
-    return () => {
-      for (const t of types) events.off(t, h as never);
-    };
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [types.join("|")]);
 }
 
 /** Re-render on an interval — for overlays that genuinely need time (e.g. a clock). */
-export function useTick(ms: number): number {
-  const [n, setN] = useState(0);
+export function useTick(ms: number): void {
+  const [, setN] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => setN((x) => x + 1), ms);
+    const id = setInterval(() => setN((n) => n + 1), ms);
     return () => clearInterval(id);
   }, [ms]);
-  return n;
 }

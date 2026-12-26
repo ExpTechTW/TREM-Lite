@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Crosshair, Settings } from "lucide-react";
 
 import { SettingsModal } from "@/features/settings/SettingsApp";
+import { LIGHT_TEXT } from "@/components/sharedStyles";
 import { inTauri } from "@/lib/env";
 import { openSettings } from "@/features/window/windows";
 import { focus_reset, isAutoFocusLocked } from "@/features/focus/focus";
@@ -19,12 +20,12 @@ export function NavBar() {
   const [locked, setLocked] = useState(isAutoFocusLocked());
   // The web opens settings over the map; the desktop has a window for it.
   const [settingsOpen, setSettingsOpen] = useState(false);
-  useTremEvent("FocusLockChange", (v) => setLocked(v));
+  useTremEvent("FocusLockChange", setLocked);
 
   return (
     <div
       className="legacy-nav absolute bottom-[5px] left-[3px] z-30 flex flex-row items-center gap-[3px] text-[15px] font-medium"
-      style={{ color: "var(--light)" }}
+      style={LIGHT_TEXT}
     >
       <NavPanelButton title="設定" onClick={() => (inTauri ? void openSettings() : setSettingsOpen(true))}>
         <Settings className="h-5 w-5" />
@@ -55,7 +56,7 @@ function NavPanelButton({
       title={title}
       onClick={onClick}
       className="flex h-[30px] w-[30px] items-center justify-center rounded-[5px] border border-[#00000008] bg-[var(--panel-bg)] transition-colors hover:border-[#ffffff47] hover:bg-[#252424c7]"
-      style={{ color: "var(--light)" }}
+      style={LIGHT_TEXT}
     >
       {children}
     </button>

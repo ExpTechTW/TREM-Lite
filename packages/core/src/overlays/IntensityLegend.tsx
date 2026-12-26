@@ -9,6 +9,10 @@ import "./intensity-legend.css";
 /** Full scale: indices 1..9 are 1, 2, 3, 4, 5⁻, 5⁺, 6⁻, 6⁺, 7. */
 const LEGEND_FULL = INTENSITY_LIST.length - 1;
 
+const LABEL = { color: "#ffffff91" };
+const TICK = { backgroundColor: "#ffffff91" };
+const EDGE = "1px solid #2b2b2b";
+
 /**
  * Highest step to draw. The full scale unless an EEW wash is on the map.
  *
@@ -55,24 +59,21 @@ export function IntensityLegend() {
             <li
               key={i}
               className="relative flex h-full items-start ml-[30px] pl-[18px] text-[13px]"
-              style={{ color: "#ffffff91" }}
+              style={LABEL}
             >
               {/* continuous vertical gradient strip */}
               <span
                 className="absolute left-[-10px] top-[8px] box-content h-full w-[10px]"
                 style={{
                   background: `linear-gradient(var(--intensity-${i}), var(--intensity-${i - 1}))`,
-                  borderLeft: "1px solid #2b2b2b",
-                  borderRight: "1px solid #2b2b2b",
-                  borderTop: i === ceiling ? "1px solid #2b2b2b" : undefined,
-                  borderBottom: i === 1 ? "1px solid #2b2b2b" : undefined,
+                  borderLeft: EDGE,
+                  borderRight: EDGE,
+                  borderTop: i === ceiling ? EDGE : undefined,
+                  borderBottom: i === 1 ? EDGE : undefined,
                 }}
               >
                 {/* boundary tick mark (.color::after) */}
-                <span
-                  className="absolute top-0 right-[-6px] h-px w-[5px]"
-                  style={{ backgroundColor: "#ffffff91" }}
-                />
+                <span className="absolute top-0 right-[-6px] h-px w-[5px]" style={TICK} />
               </span>
               {label}
             </li>

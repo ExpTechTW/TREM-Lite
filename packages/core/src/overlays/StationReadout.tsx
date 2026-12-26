@@ -1,10 +1,10 @@
 import { IntensityBadge } from "@/components/IntensityBadge";
+import { LIGHT_TEXT } from "@/components/sharedStyles";
 import { ui } from "@/lib/variable.ui";
 import { useRerenderIf } from "@/hooks/useTremEvent";
 
-// Static styles, made once: this station's readings change on most RTS
-// frames, and each render then reuses these objects.
-const LIGHT = { color: "var(--light)" };
+// Made once: this station's readings change on most RTS frames, and each
+// render then reuses this object.
 const CARD = { backgroundColor: "var(--panel-bg)", borderColor: "var(--panel-border)" };
 
 /** "Your station" readout (from ui.currentStation + ui.rtsInfo): matches legacy .station-pga-wrapper. */
@@ -21,7 +21,7 @@ export function StationReadout() {
   return (
     <div
       className="legacy-station-readout pointer-events-none absolute left-[6.9rem] top-[10rem] z-[1000] flex flex-col text-[11px] font-medium"
-      style={LIGHT}
+      style={LIGHT_TEXT}
     >
       {/* 所在地震度、加速度 + 大震度徽章 */}
       <div

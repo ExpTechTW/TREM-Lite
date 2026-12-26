@@ -1,11 +1,7 @@
 import { INTENSITY_LIST } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
-/** Each level's colors, made once: a badge re-rendered at the same level keeps the same style object. */
-const LEVEL_STYLE = INTENSITY_LIST.map((_, n) => ({
-  backgroundColor: `var(--intensity-${n})`,
-  color: `var(--intensity-text-${n})`,
-}));
+import { LEVEL_STYLE } from "./sharedStyles";
 
 /** A colored square/round intensity badge using the TREM theme tokens. */
 export function IntensityBadge({

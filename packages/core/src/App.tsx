@@ -30,6 +30,7 @@ export function App() {
       .then(async () => {
         mark("config-loaded");
         setReady(true);
+        // Listening is enough: it keeps getConfig() current when the settings window saves.
         un = await onConfigUpdated(() => {});
       })
       .catch((e) => {

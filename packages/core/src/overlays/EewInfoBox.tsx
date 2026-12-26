@@ -28,20 +28,9 @@ export function EewInfoBox() {
 
 /** Shared by the main overlay and the independent PiP webview. */
 export function EewPanel({ eew, trigger = null, variant = "main" }: EewPanelProps) {
-  const triggerTone = trigger
-    ? trigger.max > 3
-      ? "trigger-high"
-      : trigger.max > 1
-        ? "trigger-middle"
-        : "trigger-low"
-    : null;
-
-  const stateClass = eew?.statusClass ?? triggerTone ?? "idle";
-  const heading = eew
-    ? `${unitPrefix(eew)}${eew.unitText}`
-    : trigger
-      ? triggerLabel(trigger.max)
-      : "暫無生效中的地震預警";
+  const level = trigger && triggerLevel(trigger.max);
+  const stateClass = eew?.statusClass ?? level?.stateClass ?? "idle";
+  const heading = eew ? `${unitPrefix(eew)}${eew.unitText}` : (level?.label ?? "暫無生效中的地震預警");
 
   return (
     <div className={cn("legacy-eew-panel", `is-${stateClass}`, variant === "pip" && "is-pip")}>
@@ -114,8 +103,9 @@ function reportNumber(eew: EewDisplay): string {
   return `第${eew.serial}報${suffix}`;
 }
 
-function triggerLabel(max: number): string {
-  if (max > 3) return "強震檢測";
-  if (max > 1) return "震動檢測";
-  return "弱反應";
+/** How a trigger reads and is colored (`is-…` in eew-panel.css), by its strongest town. */
+function triggerLevel(max: number): { stateClass: string; label: string } {
+  if (max > 3) return { stateClass: "trigger-high", label: "強震檢測" };
+  if (max > 1) return { stateClass: "trigger-middle", label: "震動檢測" };
+  return { stateClass: "trigger-low", label: "弱反應" };
 }

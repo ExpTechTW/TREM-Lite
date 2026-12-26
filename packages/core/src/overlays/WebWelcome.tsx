@@ -6,6 +6,8 @@ import { createLogger } from "@/lib/logger";
 import { unlockSpeech } from "@/features/alert/speech";
 import { webAudio } from "@/features/alert/webAudio";
 
+const log = createLogger("app");
+
 const REPO = "https://github.com/ExpTechTW/TREM-Lite";
 
 /**
@@ -15,8 +17,6 @@ const REPO = "https://github.com/ExpTechTW/TREM-Lite";
  * unlocks both (webAudio.ts, speech.ts). There is no other way out: no close
  * button, no backdrop click, no Esc.
  */
-const log = createLogger("app");
-
 export function WebWelcome({ onStart }: { onStart: () => void }) {
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => button.current?.focus(), []);

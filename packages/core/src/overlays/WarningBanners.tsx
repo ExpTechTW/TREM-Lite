@@ -1,7 +1,14 @@
+import type { ReactNode } from "react";
 import { AlertTriangle, WifiOff } from "lucide-react";
 
+import { LIGHT_TEXT } from "@/components/sharedStyles";
 import { ui } from "@/lib/variable.ui";
 import { useRerenderIf } from "@/hooks/useTremEvent";
+
+const FRAME = { backgroundColor: "var(--panel-bg)", borderColor: "#000000ab" };
+const INNER = { backgroundColor: "#000000ab" };
+const ERROR = { color: "var(--rts-trigger-high)" };
+const WARN = { color: "var(--rts-trigger-middle)" };
 
 /** Top-right warning banners (ports warning-message-box): no-internet + unstable. */
 export function WarningBanners() {
@@ -15,7 +22,7 @@ export function WarningBanners() {
           icon={<WifiOff className="h-[25px] w-[25px]" />}
           title="網路異常"
           lines={["網路連線異常", "請待稍後重試"]}
-          tone="error"
+          tone={ERROR}
         />
       )}
       {ui.unstable && (
@@ -23,7 +30,7 @@ export function WarningBanners() {
           icon={<AlertTriangle className="h-[25px] w-[25px]" />}
           title="不穩定"
           lines={["受地震活動的影響", "觀測點可能不穩定"]}
-          tone="warn"
+          tone={WARN}
         />
       )}
     </div>
@@ -36,26 +43,19 @@ function Banner({
   lines,
   tone,
 }: {
-  icon: React.ReactNode;
+  icon: ReactNode;
   title: string;
   lines: string[];
-  tone: "error" | "warn";
+  tone: { color: string };
 }) {
-  const accent = tone === "warn" ? "var(--rts-trigger-middle)" : "var(--rts-trigger-high)";
   return (
-    <div
-      className="min-w-[160px] rounded-[5px] border-2"
-      style={{ backgroundColor: "var(--panel-bg)", borderColor: "#000000ab" }}
-    >
-      <div
-        className="flex flex-col gap-[3px] rounded-[5px] px-2.5 py-[5px]"
-        style={{ backgroundColor: "#000000ab" }}
-      >
-        <div className="flex items-center gap-2 font-bold" style={{ color: accent }}>
+    <div className="min-w-[160px] rounded-[5px] border-2" style={FRAME}>
+      <div className="flex flex-col gap-[3px] rounded-[5px] px-2.5 py-[5px]" style={INNER}>
+        <div className="flex items-center gap-2 font-bold" style={tone}>
           {icon}
           <span>{title}</span>
         </div>
-        <div className="flex flex-col text-[14px]" style={{ color: "var(--light)" }}>
+        <div className="flex flex-col text-[14px]" style={LIGHT_TEXT}>
           {lines.map((line) => (
             <span key={line}>{line}</span>
           ))}

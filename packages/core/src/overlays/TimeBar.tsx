@@ -1,3 +1,4 @@
+import { LIGHT_TEXT } from "@/components/sharedStyles";
 import { formatTime } from "@/domain/utils";
 import { streamStatus } from "@/features/data/streamStatus";
 import { restartForUpdate } from "@/features/update/update";
@@ -5,6 +6,11 @@ import { now } from "@/lib/ntp";
 import { ui } from "@/lib/variable.ui";
 import { variable } from "@/lib/variable";
 import { useRerenderOn, useTick } from "@/hooks/useTremEvent";
+
+// Made once: the bar renders every second.
+const PILL = { backgroundColor: "var(--panel-bg)", borderColor: "#00000008" };
+const LOST_TEXT = { color: "#ce3333" };
+const REPLAY_TEXT = { color: "#ffca00" };
 
 /**
  * Bottom-left clock + connection state (ports the #time element of loop.js).
@@ -21,18 +27,6 @@ import { useRerenderOn, useTick } from "@/hooks/useTremEvent";
  * that topic, or, for RTS while the map is live, no station data. Grey during
  * a replay, when the stream is closed on purpose. Hovering says which.
  */
-function StatusLight({ label, state, why }: { label: string; state: "ok" | "down" | "paused"; why: string }) {
-  return (
-    <span className="legacy-status-light" data-state={state} title={why}>
-      <span className="legacy-status-dot" aria-hidden />
-      {label}
-    </span>
-  );
-}
-
-/** The clock's pill: static, so the once-a-second render reuses one object. */
-const PILL = { backgroundColor: "var(--panel-bg)", borderColor: "#00000008" };
-
 export function TimeBar() {
   useTick(1000);
   useRerenderOn("UpdateReady");
@@ -40,15 +34,8 @@ export function TimeBar() {
   const error = ui.internetError;
   const lost = variable.cache.last_data_time;
 
-  // Legacy .connect chip colours: error -> --danger, replay -> --warning, else --light.
-  const timeColor = error ? "#ce3333" : replay ? "#ffca00" : "var(--light)";
-
   const eew = streamStatus("eew");
   const rts = streamStatus("rts");
-  const rtsWhy = rts.ok ? (error ? "超過 3 秒沒有即時測站資料" : "") : rts.why;
-  const light = (ok: boolean) => (replay ? "paused" : ok ? "ok" : "down");
-  const title = (name: string, ok: boolean, why: string) =>
-    replay ? `重播中，${name} 即時連線暫停` : ok ? `${name} 連線正常` : `${name} 異常：${why}`;
 
   // Legacy `.connect #time` sits INSIDE the nav-bar row right after the buttons,
   // so this renders as an inline pill (NavBar owns the absolute positioning).
@@ -70,24 +57,36 @@ export function TimeBar() {
         )}
         <span
           className="text-[15px] font-bold tabular-nums"
-          style={{ color: timeColor }}
+          style={error ? LOST_TEXT : replay ? REPLAY_TEXT : LIGHT_TEXT}
           title={error ? "連線中斷的時間" : undefined}
         >
           {formatTime(error && lost ? lost : now())}
         </span>
       </div>
       <div className="legacy-status-lights">
-        <StatusLight
-          label="EEW"
-          state={light(eew.ok)}
-          why={title("EEW", eew.ok, eew.why)}
-        />
+        <StatusLight label="EEW" replay={replay} trouble={eew.why} />
         <StatusLight
           label="RTS"
-          state={light(!rtsWhy)}
-          why={title("RTS", !rtsWhy, rtsWhy)}
+          replay={replay}
+          trouble={rts.ok && error ? "超過 3 秒沒有即時測站資料" : rts.why}
         />
       </div>
     </>
+  );
+}
+
+/** `trouble`: what is wrong with this data, empty when it is coming. */
+function StatusLight({ label, replay, trouble }: { label: string; replay: boolean; trouble: string }) {
+  const state = replay ? "paused" : trouble ? "down" : "ok";
+  const title = replay
+    ? `重播中，${label} 即時連線暫停`
+    : trouble
+      ? `${label} 異常：${trouble}`
+      : `${label} 連線正常`;
+  return (
+    <span className="legacy-status-light" data-state={state} title={title}>
+      <span className="legacy-status-dot" aria-hidden />
+      {label}
+    </span>
   );
 }
