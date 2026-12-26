@@ -14,24 +14,16 @@
 import mitt, { type Emitter, type Handler, type WildcardHandler } from "mitt";
 
 import { createLogger } from "./logger";
+import { onceAMinute } from "./logger/repeats";
 import type { TremEvents } from "./types";
 
 const log = createLogger("event");
 
-/** The same failure, logged once a minute with how often it recurred. */
-const REPEAT_MS = 60_000;
-const failures = new Map<string, { at: number; again: number }>();
+const repeats = onceAMinute();
 
 function failed(type: keyof TremEvents | "*", e: unknown): void {
-  const key = `${String(type)}|${e instanceof Error ? e.message : String(e)}`;
-  const now = performance.now();
-  const seen = failures.get(key);
-  if (seen && now - seen.at < REPEAT_MS) {
-    seen.again++;
-    return;
-  }
-  const again = seen?.again ? `（前 ${REPEAT_MS / 1000}s 又發生 ${seen.again} 次）` : "";
-  failures.set(key, { at: now, again: 0 });
+  const again = repeats(type, e);
+  if (again === null) return;
   log.error(`處理事件 ${String(type)} 時出錯，其他模組照常${again}：`, e);
 }
 

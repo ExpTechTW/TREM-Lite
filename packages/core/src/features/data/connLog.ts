@@ -1,4 +1,5 @@
 import { createLogger, fmtBytes, fmtDur } from "@/lib/logger";
+import { onceAMinute } from "@/lib/logger/repeats";
 import { adoptServerTime, realNow } from "@/lib/ntp";
 
 import { LIVE_TOPICS, type Greeting } from "./sseFrames";
@@ -14,8 +15,7 @@ const PING_SKEW_WARN_S = 5;
 
 let connSeq = 0;
 
-const FAILURE_REPEAT_MS = 60_000;
-const frameFailures = new Map<string, { at: number; again: number }>();
+const frameFailures = onceAMinute();
 
 /**
  * 一條連線從撥出到結束的紀錄，照 trem-monitor（live.rs 的 ConnLog）：撥出、HTTP、
@@ -78,15 +78,8 @@ export class ConnLog {
 
   /** A frame that failed to process, logged once a minute per error. */
   frameFailed(kind: string, e: unknown): void {
-    const key = `${kind}|${e instanceof Error ? e.message : String(e)}`;
-    const now = performance.now();
-    const seen = frameFailures.get(key);
-    if (seen && now - seen.at < FAILURE_REPEAT_MS) {
-      seen.again++;
-      return;
-    }
-    const again = seen?.again ? `（前 60s 又發生 ${seen.again} 次）` : "";
-    frameFailures.set(key, { at: now, again: 0 });
+    const again = frameFailures(kind, e);
+    if (again === null) return;
     log.error(`${this.label} 處理 ${kind} 時出錯，連線保留${again}：`, e);
   }
 
