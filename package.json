@@ -25,5 +25,8 @@
     "lint": "bun run --filter @trem/core lint",
     "typecheck": "bun run --filter @trem/core typecheck",
     "test": "bun run --filter @trem/core test"
+  },
+  "devDependencies": {
+    "playwright": "^1.61.1"
   }
 }

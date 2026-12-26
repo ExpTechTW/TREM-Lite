@@ -32,7 +32,7 @@ const state = await page
     const map = t.variable.map;
     const srcCount = (id) => {
       try {
-        return map?.getSource(id)?._data?.features?.length ?? "n/a";
+        return map?.getSource(id)?._data?.geojson?.features?.length ?? "n/a";
       } catch {
         return "err";
       }
