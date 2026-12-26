@@ -83,20 +83,26 @@ fn towns() -> &'static Vec<Town> {
                 r.skip_str(); // town name
                 let code = r.varint() as i64;
                 let lat_deg = r.f64();
-                let lon = r.f64();
-                let lat = lat_deg * PI / 180.0;
+                let lon_deg = r.f64();
+                let lat = radians(lat_deg);
                 v.push(Town {
                     code,
                     lat_deg,
-                    lon_deg: lon,
+                    lon_deg,
                     sin_lat: lat.sin(),
                     cos_lat: lat.cos(),
-                    lon_rad: lon * PI / 180.0,
+                    lon_rad: radians(lon_deg),
                 });
             }
         }
         v
     })
+}
+
+/// Not `f64::to_radians`, which multiplies by a rounded π/180 and can differ in
+/// the last bit: domain/utils.ts computes it this way.
+fn radians(deg: f64) -> f64 {
+    deg * PI / 180.0
 }
 
 /// Great-circle distance in km (spherical law of cosines), from each end's
@@ -132,10 +138,6 @@ pub fn eew_area_intensity(
     depth: f64,
     mag: f64,
 ) -> Result<EewAreaResult, String> {
-    area_intensity(lat, lon, depth, mag)
-}
-
-fn area_intensity(lat: f64, lon: f64, depth: f64, mag: f64) -> Result<EewAreaResult, String> {
     // The trees need finite features; a garbled report must fail, not paint a
     // plausible-looking map.
     if ![lat, lon, depth, mag].iter().all(|v| v.is_finite()) {
@@ -159,9 +161,9 @@ fn area_intensity(lat: f64, lon: f64, depth: f64, mag: f64) -> Result<EewAreaRes
         .collect();
     let (pga, pgv) = model.predict(&rows);
 
-    let la = lat * PI / 180.0;
+    let la = radians(lat);
     let (sin_la, cos_la) = (la.sin(), la.cos());
-    let lna = lon * PI / 180.0;
+    let lna = radians(lon);
     let mut area = HashMap::with_capacity(towns.len());
     for (i, t) in towns.iter().enumerate() {
         let surface = distance(sin_la, cos_la, lna, t.sin_lat, t.cos_lat, t.lon_rad);
@@ -195,9 +197,9 @@ mod tests {
     #[test]
     fn distance_taipei_kaohsiung() {
         // Taipei ~ (25.03,121.56), Kaohsiung ~ (22.63,120.30): ~296 km great-circle.
-        let r = |d: f64| d * PI / 180.0;
-        let (a, b) = (r(25.03), r(22.63));
-        let d = distance(a.sin(), a.cos(), r(121.56), b.sin(), b.cos(), r(120.30));
+        let (a, b) = (radians(25.03), radians(22.63));
+        let (lng_a, lng_b) = (radians(121.56), radians(120.30));
+        let d = distance(a.sin(), a.cos(), lng_a, b.sin(), b.cos(), lng_b);
         assert!((d - 296.0).abs() < 15.0, "got {d}");
     }
 
@@ -207,9 +209,8 @@ mod tests {
         let d = distance(0.0, 1.0, 0.0, 0.0, 1.0 + 1e-12, 0.0);
         assert!(d.is_finite() && d == 0.0, "got {d}");
 
-        let r = |deg: f64| deg * PI / 180.0;
-        let lat = r(23.5);
-        let lon = r(121.0);
+        let lat = radians(23.5);
+        let lon = radians(121.0);
         let same = distance(lat.sin(), lat.cos(), lon, lat.sin(), lat.cos(), lon);
         assert!(same.is_finite() && same < 1e-6, "got {same}");
     }
@@ -217,7 +218,7 @@ mod tests {
     #[test]
     fn area_result_is_populated_and_bounded() {
         ml_intensity::load_for_tests();
-        let r = area_intensity(23.5, 121.5, 10.0, 6.0).unwrap();
+        let r = eew_area_intensity(23.5, 121.5, 10.0, 6.0).unwrap();
         // Keyed by town code, one entry per town. Exact rather than a floor: a
         // stale region.bin once gave two towns the same code, which a floor let
         // through while one of them silently lost its estimate.
@@ -228,7 +229,7 @@ mod tests {
 
     #[test]
     fn rejects_non_finite_input() {
-        assert!(area_intensity(f64::NAN, 121.5, 10.0, 6.0).is_err());
+        assert!(eew_area_intensity(f64::NAN, 121.5, 10.0, 6.0).is_err());
     }
 
     /// The whole town table against onnxruntime's levels for the same events,
@@ -254,7 +255,7 @@ mod tests {
         assert!(!g.fields.is_empty());
         let model = ml_intensity::load_for_tests();
         for f in g.fields {
-            let r = area_intensity(f.lat, f.lon, f.depth, f.mag).unwrap();
+            let r = eew_area_intensity(f.lat, f.lon, f.depth, f.mag).unwrap();
             assert_eq!(r.area.len(), f.levels.len());
             let rows: Vec<ml_intensity::Row> = towns()
                 .iter()
