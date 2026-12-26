@@ -150,6 +150,15 @@ jobs:
       - name: Typecheck (core)
         run: bun run --filter @trem/core typecheck
 
+      # Not `bun run lint`: that one fixes what it finds, and here a finding
+      # has to fail.
+      - name: Lint (core)
+        working-directory: packages/core
+        run: bunx eslint "src/**/*.{ts,tsx}"
+
+      - name: Unit tests (core)
+        run: bun run test
+
       # The .bin files are generated from the .json beside them, and both the
       # app and the Rust side read only the .bin. Edit a .json without
       # re-encoding and the change never reaches anyone — which is how a
@@ -165,6 +174,39 @@ jobs:
       - name: Build web shell
         run: bun run --filter @trem/web build
 
+  # The Rust side's format and tests. One Linux runner: what the tests cover is
+  # the same code everywhere, and `build` or release.yml compiles the rest. They
+  # open no audio device and reach no server, and a debug build does not embed
+  # the frontend, so nothing has to be built first.
+  rust:
+    needs: gates
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+
+      # The ayatana indicator, as release.yml installs: see there for why.
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./apps/desktop/src-tauri -> target"
+          key: test
+
+      - name: Format
+        run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml -- --check
+
+      - name: Tests
+        run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
+
   # Compile the desktop app on every target/arch we ship (see release.yml).
   # --no-bundle: no installer/updater bundling, so no signing key is needed
   # (works on fork PRs) and it's fast. Public repo → GitHub-hosted runners
@@ -174,7 +216,7 @@ jobs:
   # A push that does starts release.yml, which compiles the same seven targets
   # — bundled and signed — and fails that push just as this would; running both
   # spent seven more runners, two of them macOS, on a build nobody installs.
-  # The gates and `check` above still run on every push.
+  # The gates, `check` and `rust` above still run on every push.
   build:
     if: github.event_name == 'pull_request' || needs.gates.outputs.snapshot != 'true'
     needs: [gates, check]

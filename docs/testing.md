@@ -1,17 +1,19 @@
 # 驗證
 
-**CI 通過不等於驗證完成。** CI 只檢查 commit 格式、workflow 語法、型別、`.bin` 是否最新，以及能不能編譯。單元測試、Rust 測試、Lint 和格式檢查 CI 都不跑，要在本機跑完再提交。
+**CI 通過不等於驗證完成。** CI 檢查 commit 格式、型別、Lint、`.bin` 是否最新、前端與 Rust 測試，以及能不能編譯；畫面、重播、音效與真實資料的行為要自己確認。
+
+推上 `main` 時，CI 與快照發布同時進行，**測試沒過不會擋下發布**，所以推送前要先在本機跑過。
 
 ## 每次都要跑
 
-| 檢查 | 指令 | CI 會跑 |
-|---|---|---|
-| 型別 | `bun run typecheck` | 會 |
-| 網頁版建置 | `bun run build:web` | 會 |
-| 前端單元測試 | `bun run test` | 不會 |
-| Lint | `bun run lint` | 不會 |
+| 檢查 | 指令 |
+|---|---|
+| 型別 | `bun run typecheck` |
+| 網頁版建置 | `bun run build:web` |
+| 前端單元測試 | `bun run test` |
+| Lint | `bun run lint` |
 
-`bun run lint` 帶有 `--fix`，會直接改檔案，跑完要看一次 diff。只想檢查不想修改：
+`bun run lint` 帶有 `--fix`，會直接改檔案，跑完要看一次 diff。只想檢查不想修改，用 CI 跑的這個指令：
 
 ```sh
 (cd packages/core && bunx eslint "src/**/*.{ts,tsx}")
@@ -21,13 +23,13 @@
 
 修改 `apps/desktop/`、Tauri command、視窗或音效引擎時，再加上：
 
-| 檢查 | 指令 | CI 會跑 |
-|---|---|---|
-| 格式 | `cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml -- --check` | 不會 |
-| Rust 測試 | `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml` | 不會 |
-| 編譯 | `(cd apps/desktop && bun run tauri build --no-bundle)` | 會，七個目標 |
+| 檢查 | 指令 |
+|---|---|
+| 格式 | `cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml -- --check` |
+| Rust 測試 | `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml` |
+| 編譯 | `(cd apps/desktop && bun run tauri build --no-bundle)` |
 
-七個目標是 macOS arm64／x64、Linux arm64／x64、Windows arm64／x64／ia32。每個 Pull Request 都會編譯；推上 `main` 時由 `ci.yml` 或 `release.yml` 其中一個編譯，見[版本與發布](release.md)。本機通過只證明本機這個平台，不要寫成所有平台都已驗證。
+CI 的 Rust 測試只在 Linux 上跑，編譯則涵蓋七個目標：macOS arm64／x64、Linux arm64／x64、Windows arm64／x64／ia32。每個 Pull Request 都會編譯；推上 `main` 時由 `ci.yml` 或 `release.yml` 其中一個編譯，見[版本與發布](release.md)。本機通過只證明本機這個平台，不要寫成所有平台都已驗證。
 
 `--no-bundle` 不會產生安裝檔。改到打包設定時，要等下一次快照發布，再下載安裝檔實際檢查。
 

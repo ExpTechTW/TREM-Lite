@@ -101,7 +101,7 @@ git config core.hooksPath .githooks   # 啟用 commit 規則檢查
 | 文件 | 內容 |
 |---|---|
 | [架構](docs/architecture.md) | 資料怎麼流動、各模組負責什麼、新程式碼該放哪裡 |
-| [驗證](docs/testing.md) | 提交前要跑什麼、哪些 CI 不會幫你檢查 |
+| [驗證](docs/testing.md) | 提交前要跑什麼、CI 檢查哪些、哪些要自己確認 |
 | [版本與發布](docs/release.md) | 版本號怎麼來、怎麼發正式版、發布失敗怎麼處理 |
 | [Commit 規則](commit.md) | 訊息格式、更新日誌條目、提交邊界 |
 
