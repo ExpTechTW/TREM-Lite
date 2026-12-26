@@ -68,6 +68,9 @@ export const DEFAULT_CONFIG: TremConfig = {
   },
 };
 
+/** Where a browser keeps the config; desktop has Rust's config.yml. */
+const BROWSER_KEY = "trem.config";
+
 let cache: TremConfig | null = null;
 
 /**
@@ -98,7 +101,7 @@ export async function loadConfig(force = false): Promise<TremConfig> {
   // Browser mode (headless WebKit debugging): no Rust backend — use defaults.
   if (!inTauri) {
     try {
-      const saved = localStorage.getItem("trem.config");
+      const saved = localStorage.getItem(BROWSER_KEY);
       cache = normalize(saved ? (JSON.parse(saved) as TremConfig) : structuredClone(DEFAULT_CONFIG));
       if (first) log.info(`載入設定（${saved ? "瀏覽器儲存" : "預設值"}）：${describe(cache)}`);
     } catch (e) {
@@ -139,7 +142,7 @@ export async function writeConfig(config: TremConfig): Promise<void> {
   if (diff.length) log.info(`設定變更：${diff.join("；")}`);
   cache = next;
   if (!inTauri) {
-    localStorage.setItem("trem.config", JSON.stringify(cache));
+    localStorage.setItem(BROWSER_KEY, JSON.stringify(cache));
     if (diff.length) notifyLocal();
     return;
   }
@@ -149,7 +152,7 @@ export async function writeConfig(config: TremConfig): Promise<void> {
 export async function resetConfig(): Promise<TremConfig> {
   if (!inTauri) {
     cache = structuredClone(DEFAULT_CONFIG);
-    localStorage.setItem("trem.config", JSON.stringify(cache));
+    localStorage.setItem(BROWSER_KEY, JSON.stringify(cache));
     log.info(`所有設定還原為預設值：${describe(cache)}`);
     notifyLocal();
     return cache;

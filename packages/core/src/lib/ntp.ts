@@ -39,6 +39,8 @@ const HTTP_NTP = "https://lb.exptech.dev/ntp";
 const MAX_RTT_MS = 1_000;
 /** A calibration younger than this outranks the stream's heartbeat. */
 const TRUSTED_MS = 30 * 60_000;
+/** A heartbeat closer to the clock than this changes nothing. */
+const MAX_SKEW_MS = 5_000;
 /** performance.now() of the last successful calibration. */
 let calibratedAt = -Infinity;
 
@@ -89,13 +91,13 @@ export async function syncClock(): Promise<void> {
 /**
  * The server's time, from a heartbeat (`serverMs`, to the second), adopted when
  * no calibration has succeeded for TRUSTED_MS and the clock is off by more than
- * `skewMs`. Accurate to about a second — plenty for an EEW's 240 s window.
+ * MAX_SKEW_MS. Accurate to about a second — plenty for an EEW's 240 s window.
  */
 export function adoptServerTime(serverMs: number, via: string): void {
   if (performance.now() - calibratedAt < TRUSTED_MS) return;
   const offset = serverMs - Date.now();
   const before = variable.cache.time.offset;
-  if (Math.abs(offset - before) < 5_000) return;
+  if (Math.abs(offset - before) < MAX_SKEW_MS) return;
   variable.cache.time.offset = offset;
   log.warn(
     `校時一直失敗，改用${via}的伺服器時間：本機時鐘差 ${offset >= 0 ? "+" : ""}${Math.round(offset)}ms（原本 ${Math.round(before)}ms）`,
