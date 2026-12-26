@@ -1,7 +1,8 @@
-// Loads the REAL app (index.html) in headless WebKit (same engine as Tauri's
-// WKWebView) against LIVE data via native fetch (endpoints send CORS *), then
-// captures the console timeline + a screenshot so we can see why dots/reports
-// don't render. Usage: node tool/dev/debug-live.mjs [seconds] [outfile]
+// Loads the real app (index.html) from the dev server in headless WebKit (the
+// engine of Tauri's WKWebView) against live data, and prints the console with
+// times, what the map holds, and a screenshot: for when stations or reports do
+// not show. Nothing presses the web's welcome dialog, so it covers the picture.
+// Usage: node tool/dev/debug-live.mjs [seconds] [outfile]
 import { webkit } from "playwright";
 
 const secs = Number(process.argv[2] || 16);
