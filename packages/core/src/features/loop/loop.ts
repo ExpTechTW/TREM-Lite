@@ -5,7 +5,7 @@ import { LAST_DATA_TIMEOUT_ERROR } from "@/lib/constants";
 import { events } from "@/lib/events";
 import { realNow, startClock } from "@/lib/ntp";
 import { ui } from "@/lib/variable.ui";
-import { variable } from "@/lib/variable";
+import { inReplay, variable } from "@/lib/variable";
 
 import { refresh_box } from "@/features/box/box";
 import { rtsAsleep } from "@/features/data/data";
@@ -54,8 +54,7 @@ export function initLoop(): void {
   // 主視窗隱藏時 RTS 串流休眠，只在有測站觸發時才送資料——沒資料不代表斷線。
   setInterval(() => {
     const err =
-      variable.play_mode !== 2 &&
-      variable.play_mode !== 3 &&
+      !inReplay() &&
       !rtsAsleep() &&
       realNow() - variable.cache.last_data_time > LAST_DATA_TIMEOUT_ERROR;
     if (err !== ui.internetError) {

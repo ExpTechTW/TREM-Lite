@@ -1,35 +1,22 @@
-// Ported from archive/legacy/src/js/index/core/focus.js
+/**
+ * The camera: follows the earthquake until the user moves the map by hand.
+ * Ported from archive/legacy/src/js/index/core/focus.js.
+ */
 import maplibregl, { type FitBoundsOptions, type LngLatBoundsLike, type Map as MlMap } from "maplibre-gl";
 
 import { getConfig, onConfigUpdated } from "@/lib/config";
 import { MAP } from "@/lib/constants";
 import { events } from "@/lib/events";
 import { createLogger } from "@/lib/logger";
+import type { Coord } from "@/lib/types";
 import { variable } from "@/lib/variable";
 
 const log = createLogger("focus");
 
-/** A single map coordinate. The `variable.cache.bounds.*` arrays hold these at runtime. */
-interface Coord {
-  lon: number;
-  lat: number;
-}
-
-/** Optional overrides for {@link updateMapBounds}. */
-interface FitOptions {
-  paddingTop?: number;
-  paddingBottom?: number;
-  paddingLeft?: number;
-  paddingRight?: number;
-  maxZoom?: number;
-  duration?: number;
-}
-
-// Module-level state (replaces the old FocusManager singleton).
+/** The user moved the map: the camera stays where they put it until the focus button. */
 let lock = false;
 let isMouseDown = false;
 let mapInitialized = false;
-let focusInterval: ReturnType<typeof setInterval> | null = null;
 
 /**
  * The quickest the camera follows a change, and the fit's own duration: a
@@ -40,20 +27,6 @@ let lastFocus = -Infinity;
 let pendingFocus: ReturnType<typeof setTimeout> | null = null;
 /** The triggered stations the camera last followed, as a key. */
 let rtsKey = "";
-/**
- * The stations `rtsKey` was last taken from, as lon, lat, lon, lat, …. A
- * trigger lists the same stations in the same order frame after frame, and
- * then the key is the same: it is not built and sorted again.
- */
-const rtsKeyFrom: number[] = [];
-
-function sameAsKeyed(stations: Coord[]): boolean {
-  if (stations.length * 2 !== rtsKeyFrom.length) return false;
-  for (let i = 0; i < stations.length; i++) {
-    if (stations[i].lon !== rtsKeyFrom[2 * i] || stations[i].lat !== rtsKeyFrom[2 * i + 1]) return false;
-  }
-  return true;
-}
 
 /**
  * Focus now, or — within FOCUS_GAP_MS of the last — once that has passed,
@@ -74,7 +47,6 @@ function focusSoon(): void {
   }, wait);
 }
 
-
 /** Set the auto-focus lock and notify the UI (e.g. tint the nav button). */
 function setLock(v: boolean): void {
   if (lock === v) return;
@@ -82,25 +54,13 @@ function setLock(v: boolean): void {
   events.emit("FocusLockChange", v);
 }
 
-/**
- * Read a `variable.cache.bounds.*` slot as coordinate objects. The shared
- * contract types these arrays as `number[]`, but every writer pushes `{lon,lat}`.
- */
-function asCoords(bounds: number[]): Coord[] {
-  return bounds as unknown as Coord[];
-}
-
 /** Register the periodic auto-focus tick plus the EEW + MapLoad subscriptions. */
 export function initFocus(): void {
-  if (focusInterval) {
-    clearInterval(focusInterval);
-  }
-  focusInterval = setInterval(() => focus(), 3000);
-
-  events.on("EewRelease", () => focus());
-  events.on("EewUpdate", () => focus());
-  events.on("EewEnd", () => focus());
-  events.on("MapLoad", () => onMapLoad());
+  setInterval(focus, 3000);
+  events.on("EewRelease", focus);
+  events.on("EewUpdate", focus);
+  events.on("EewEnd", focus);
+  events.on("MapLoad", onMapLoad);
 
   let autoZoomEnabled = !getConfig()["check-box"]["graphics-block-auto-zoom"];
   void onConfigUpdated((next) => {
@@ -120,11 +80,7 @@ export function initFocus(): void {
   // the frame's other handlers, rts.ts's among them, which sets the bounds.
   events.on("DataRts", () =>
     queueMicrotask(() => {
-      const stations = asCoords(variable.cache.bounds.rts);
-      if (sameAsKeyed(stations)) return;
-      rtsKeyFrom.length = 0;
-      for (const c of stations) rtsKeyFrom.push(c.lon, c.lat);
-      const key = stations.map((c) => `${c.lon},${c.lat}`).sort().join("|");
+      const key = variable.cache.bounds.rts.map((c) => `${c.lon},${c.lat}`).sort().join("|");
       if (key === rtsKey) return;
       rtsKey = key;
       focusSoon();
@@ -138,13 +94,8 @@ export function initFocus(): void {
 
 /** Any manual pan/zoom locks auto-focus until the React nav button resets it. */
 function onMapLoad(): void {
-  if (mapInitialized) {
-    return;
-  }
   const map = variable.map;
-  if (!map) {
-    return;
-  }
+  if (!map || mapInitialized) return;
   mapInitialized = true;
 
   // Any touch of the map locks auto-focus so the camera stops fighting the
@@ -185,41 +136,14 @@ export function mouseDown(): boolean {
   return isMouseDown;
 }
 
-/** Recompute and apply the auto-focus camera from the cached bounds + live EEW. */
+/** Point the camera at what is happening, unless the user holds it or turned auto-zoom off. */
 export function focus(): void {
-  const config = getConfig();
-  if (config["check-box"]["graphics-block-auto-zoom"]) {
-    return;
-  }
-  if (lock) {
-    return;
-  }
+  if (lock || getConfig()["check-box"]["graphics-block-auto-zoom"]) return;
 
-  const bounds = variable.cache.bounds;
-
-  if (asCoords(bounds.lpgm).length) {
-    updateMapBounds(asCoords(bounds.lpgm));
-    return;
-  }
-
-  if (asCoords(bounds.intensity).length) {
-    updateMapBounds(asCoords(bounds.intensity));
-    return;
-  }
-
-  const eewBounds: Coord[] = [];
-  for (const eew of variable.data.eew) {
-    eewBounds.push({ lon: eew.eq.lon, lat: eew.eq.lat });
-  }
-
-  const combined = [...asCoords(bounds.rts), ...eewBounds];
-
-  if (combined.length) {
-    updateMapBounds(combined);
-  }
-  else if (!asCoords(bounds.report).length) {
-    focus_reset();
-  }
+  const { lpgm, intensity, rts, report } = variable.cache.bounds;
+  const places = lpgm.length ? lpgm : intensity.length ? intensity : [...rts, ...variable.data.eew.map((eew) => eew.eq)];
+  if (places.length) updateMapBounds(places);
+  else if (!report.length) focus_reset();
 }
 
 /**
@@ -228,14 +152,8 @@ export function focus(): void {
  * handler that re-enabled auto-focus.
  */
 export function focus_reset(isBtn?: boolean): void {
-  const config = getConfig();
-  if (config["check-box"]["graphics-block-auto-zoom"] && !isBtn) {
-    return;
-  }
-
-  if (isBtn) {
-    setLock(false);
-  }
+  if (isBtn) setLock(false);
+  else if (getConfig()["check-box"]["graphics-block-auto-zoom"]) return;
 
   if (!variable.map) return;
   const phone = phonePadding();
@@ -273,11 +191,13 @@ function fitBounds(map: MlMap, bounds: LngLatBoundsLike, options: FitBoundsOptio
   map.fitBounds(bounds, options);
 }
 
+type Padding = Record<"top" | "bottom" | "left" | "right", number>;
+
 /**
  * On a phone held upright the map is the top of the screen, under the EEW
  * card and nothing else: a fit clears the card, and little more.
  */
-function phonePadding(): { top: number; bottom: number; left: number; right: number } | null {
+function phonePadding(): Padding | null {
   if (!window.matchMedia("(max-width: 640px)").matches) return null;
   const card = document.querySelector(".legacy-eew-panel:not(.is-pip)")?.getBoundingClientRect();
   return { top: Math.round((card?.bottom ?? 0) + 12), bottom: 16, left: 16, right: 16 };
@@ -287,31 +207,17 @@ function phonePadding(): { top: number; bottom: number; left: number; right: num
  * The padding a fit keeps clear on each side: 150 px on a desktop, less on a
  * phone, where 150 on both sides would leave the map no room at all.
  */
-function defaultPadding(): { top: number; bottom: number; left: number; right: number } {
+function defaultPadding(): Padding {
   const phone = phonePadding();
   if (phone) return phone;
   if (window.matchMedia("(max-height: 500px)").matches) return { top: 30, bottom: 30, left: 150, right: 60 };
   return { top: 150, bottom: 150, left: 150, right: 150 };
 }
 
-/** Fit the map to the given coordinates with padded framing. */
-export function updateMapBounds(coordinates: Coord[], options: FitOptions = {}): void {
-  const bounds = new maplibregl.LngLatBounds();
-
-  coordinates.forEach((coord) => {
-    bounds.extend([coord.lon, coord.lat]);
-  });
-
+/** Fit the map around the given places. */
+export function updateMapBounds(places: Coord[]): void {
   if (!variable.map) return;
-  const pad = defaultPadding();
-  fitBounds(variable.map, bounds, {
-    padding: {
-      top: options.paddingTop || pad.top,
-      bottom: options.paddingBottom || pad.bottom,
-      left: options.paddingLeft || pad.left,
-      right: options.paddingRight || pad.right,
-    },
-    maxZoom: options.maxZoom || 8,
-    duration: options.duration || 500,
-  });
+  const bounds = new maplibregl.LngLatBounds();
+  for (const { lon, lat } of places) bounds.extend([lon, lat]);
+  fitBounds(variable.map, bounds, { padding: defaultPadding(), maxZoom: 8, duration: 500 });
 }

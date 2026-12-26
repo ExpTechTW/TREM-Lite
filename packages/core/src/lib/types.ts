@@ -1,5 +1,11 @@
 /** Core domain types — loosely modeled from the ExpTech API payloads. */
 
+/** A place on the map. */
+export interface Coord {
+  lon: number;
+  lat: number;
+}
+
 export interface Eq {
   lat: number;
   lon: number;
@@ -43,10 +49,8 @@ export interface RtsData {
 /** One earthquake of rts.v1's `eq`: latitude, longitude, depth in km, origin in unix seconds. */
 export type RtsEq = [lat: number, lon: number, depth: number, origin: number];
 
-export interface StationInfo {
+export interface StationInfo extends Coord {
   code: number;
-  lon: number;
-  lat: number;
 }
 
 export interface Station {

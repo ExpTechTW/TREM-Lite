@@ -9,8 +9,24 @@
  */
 import type { Map as MlMap } from "maplibre-gl";
 
-import type { EewData, RtsData, Station } from "./types";
+import type { Coord, EewData, RtsData, Station } from "./types";
 import type { RtsTriggerLocation } from "./variable.ui";
+
+/** What the trigger's sounds remember between frames (features/rts/alertSound.ts). */
+export interface AlertAudio {
+  shindo: number;
+  pga: number;
+  status: { shindo: number; pga: number };
+  count: { pga_1: number; pga_2: number; shindo_1: number; shindo_2: number };
+}
+
+/** No trigger: nothing has sounded yet. */
+export const quietAudio = (): AlertAudio => ({
+  shindo: -1,
+  pga: -1,
+  status: { shindo: 0, pga: 0 },
+  count: { pga_1: 0, pga_2: 0, shindo_1: 0, shindo_2: 0 },
+});
 
 export interface TremVariable {
   map: MlMap | null;
@@ -44,18 +60,9 @@ export interface TremVariable {
     intensity: { time: number; max: number };
     last_data_time: number;
     last_rts_alert: number;
-    bounds: {
-      rts: number[];
-      intensity: number[];
-      report: number[];
-      lpgm: number[];
-    };
-    audio: {
-      shindo: number;
-      pga: number;
-      status: { shindo: number; pga: number };
-      count: { pga_1: number; pga_2: number; shindo_1: number; shindo_2: number };
-    };
+    /** What each overlay has on the map, for the camera to frame (features/focus). */
+    bounds: Record<"rts" | "intensity" | "report" | "lpgm", Coord[]>;
+    audio: AlertAudio;
   };
 }
 
@@ -88,27 +95,24 @@ export const variable: TremVariable = {
     last_data_time: 0,
     last_rts_alert: 0,
     bounds: { rts: [], intensity: [], report: [], lpgm: [] },
-    audio: {
-      shindo: -1,
-      pga: -1,
-      status: { shindo: 0, pga: 0 },
-      count: { pga_1: 0, pga_2: 0, shindo_1: 0, shindo_2: 0 },
-    },
+    audio: quietAudio(),
   },
 };
 
+/** A replay, from the server or from a file, drives the app instead of the live feed. */
+export function inReplay(): boolean {
+  return variable.play_mode === 2 || variable.play_mode === 3;
+}
+
 /**
- * An earthquake still holds the map: an EEW, the 15s after an RTS alert,
- * an intensity or long-period overlay, or a replay.
- *
- * A missing RTS time is not that 15s tail — there is no alert frame to
- * measure from. Callers that already have this frame's `rts.time` keep using
- * that value themselves; this reads whatever the app last stored.
+ * An earthquake still holds the map: an EEW, the 15 s after an RTS alert, an
+ * intensity or long-period overlay, or a replay. Without station data there
+ * is no alert to measure those 15 s from.
  */
 export function eventHoldsMap(): boolean {
   if (variable.cache.show_lpgm || variable.cache.show_intensity) return true;
   if (variable.data.eew.length > 0) return true;
-  if (variable.play_mode == 2 || variable.play_mode == 3) return true;
+  if (inReplay()) return true;
   const time = variable.data.rts?.time;
   return time != null && time - variable.cache.last_rts_alert < 15000;
 }
