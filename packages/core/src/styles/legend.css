@@ -1,0 +1,6 @@
+/* Chromium's default stylesheet supplied the legacy list's 16px block margins;
+   Tailwind resets them, which shortened the intensity scale by 32px. */
+.legacy-intensity-legend-list {
+  margin-block: 1em;
+  padding-inline-start: 40px;
+}

@@ -1,0 +1,147 @@
+/* ---------------------------------------------------------------------------
+   Settings window (features/settings/SettingsApp.tsx).
+   --------------------------------------------------------------------------- */
+.settings-loading,
+.settings-shell {
+  position: fixed;
+  inset: 0;
+  color: #f4f4f5;
+  background: #1c1c1f;
+  font-size: 14px;
+}
+
+.settings-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #a1a1aa;
+}
+
+.settings-shell {
+  display: flex;
+  user-select: none;
+}
+
+.settings-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: #0009;
+  backdrop-filter: blur(3px);
+}
+
+.settings-shell.is-embedded {
+  position: relative;
+  inset: auto;
+  width: min(970px, 100%);
+  height: min(590px, 100%);
+  border: 1px solid #ffffff1a;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 24px 64px #000a;
+}
+
+.settings-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 196px;
+  flex-shrink: 0;
+  padding: 22px 12px;
+  background: #141416;
+  border-right: 1px solid #ffffff12;
+}
+
+.settings-brand {
+  padding: 0 10px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.settings-sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-sidebar nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  color: #a1a1aa;
+  font-weight: 600;
+  text-align: left;
+}
+
+.settings-sidebar nav button svg {
+  width: 17px;
+  height: 17px;
+}
+
+.settings-sidebar nav button:hover {
+  color: #f4f4f5;
+  background: #ffffff0d;
+}
+
+.settings-sidebar nav button.is-active {
+  color: #f4f4f5;
+  background: #ffffff17;
+}
+
+.settings-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 6px 32px;
+}
+
+.settings-header h1 {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.settings-window-controls {
+  display: flex;
+  gap: 4px;
+}
+
+.settings-window-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  color: #a1a1aa;
+}
+
+.settings-window-controls button:hover {
+  color: #f4f4f5;
+  background: #ffffff14;
+}
+
+.settings-window-controls svg {
+  width: 16px;
+  height: 16px;
+}
+
+.settings-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 32px 32px;
+}

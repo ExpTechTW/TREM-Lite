@@ -1,0 +1,192 @@
+/* ---------------------------------------------------------------------------
+   Legacy-compatible main EEW panel. Keeping these dimensions in semantic CSS
+   makes the main window and the independent PiP webview share one renderer.
+   --------------------------------------------------------------------------- */
+.legacy-eew-panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1001;
+  display: flex;
+  width: auto;
+  margin: 4px;
+  padding: 8px;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--light);
+  pointer-events: none;
+  border: 1px solid var(--panel-border);
+  border-radius: 5px;
+  background: var(--panel-bg);
+}
+
+.legacy-eew-panel.is-eew-warn {
+  border-color: var(--eew-s-warn);
+  background: var(--eew-s-warn);
+}
+
+.legacy-eew-panel.is-eew-alert {
+  border-color: var(--eew-s-alert);
+  background: var(--eew-s-alert);
+}
+
+.legacy-eew-panel.is-eew-cancel {
+  border-color: var(--eew-s-cancel);
+  background: var(--eew-s-cancel);
+}
+
+.legacy-eew-panel.is-trigger-low {
+  border-color: var(--rts-trigger-low);
+  background: var(--rts-trigger-low);
+}
+
+.legacy-eew-panel.is-trigger-middle {
+  border-color: var(--rts-trigger-middle);
+  background: var(--rts-trigger-middle);
+}
+
+.legacy-eew-panel.is-trigger-high {
+  border-color: var(--rts-trigger-high);
+  background: var(--rts-trigger-high);
+}
+
+.legacy-eew-title {
+  display: flex;
+  padding: 0 8px;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.legacy-eew-body {
+  position: relative;
+  display: flex;
+  min-width: 18.9rem;
+  min-height: 93px;
+  padding: 8px;
+  flex-direction: column;
+  gap: 5px;
+  border-radius: 10px;
+  background: #383838;
+}
+
+/* Tailwind's preflight changes every element to border-box, while the legacy
+   EEW body relied on content-box. Preserve its measured 336px outer panel
+   width without changing the compact PiP renderer. */
+.legacy-eew-panel:not(.is-pip) > .legacy-eew-body {
+  box-sizing: content-box;
+}
+
+/* Match the legacy flex-shrink result inside the fixed 72px EEW detail row. */
+.legacy-eew-panel:not(.is-pip) .legacy-eew-intensity-wrap,
+.legacy-eew-panel:not(.is-pip) .legacy-eew-more {
+  transform: translateY(4.5px);
+}
+
+.legacy-eew-panel:not(.is-pip) .legacy-eew-intensity {
+  height: 70px;
+}
+
+.legacy-eew-details {
+  display: flex;
+  height: 72px;
+  gap: 8px;
+}
+
+.legacy-eew-intensity-wrap {
+  display: flex;
+  margin-top: 12px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.legacy-eew-intensity {
+  width: 75px;
+  height: 75px;
+  padding: 5px;
+  border-radius: 12px;
+  font-size: 45px;
+  line-height: 60px;
+}
+
+.legacy-eew-intensity-label {
+  margin-top: 5px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.legacy-eew-more {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.legacy-eew-location {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.legacy-eew-time {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.legacy-eew-time > span {
+  white-space: nowrap;
+}
+
+.legacy-eew-mag-depth {
+  display: flex;
+  justify-content: space-between;
+}
+
+.legacy-eew-measure {
+  position: relative;
+  display: flex;
+  min-width: 60px;
+  isolation: isolate;
+}
+
+.legacy-eew-measure-label {
+  position: absolute;
+  right: 0;
+  font-size: 30px;
+  font-weight: 700;
+  opacity: 0.1;
+}
+
+.legacy-eew-measure-value {
+  margin-top: 8px;
+  min-width: 60px;
+  text-align: left;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.legacy-measure-prefix,
+.legacy-measure-suffix {
+  font-size: 22px;
+}
+
+.legacy-measure-prefix {
+  margin-right: 4px;
+}
+
+.legacy-measure-suffix {
+  margin-left: 4px;
+}
+
+.legacy-trigger-grid {
+  display: grid;
+  width: 100%;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(4, minmax(0, auto));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  font-size: 14px;
+}

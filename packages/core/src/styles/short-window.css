@@ -1,0 +1,38 @@
+/* Phones held sideways: little height, so the map takes the middle and the
+   side panels shrink rather than stack. */
+@media (max-height: 500px) and (max-width: 1000px) {
+  .legacy-eew-panel:not(.is-pip) > .legacy-eew-body {
+    min-height: 0 !important;
+  }
+
+  .legacy-station-readout {
+    top: auto !important;
+    bottom: 40px !important;
+  }
+
+  .legacy-max-panel,
+  .legacy-intensity-legend,
+  .legacy-rts-list {
+    display: none !important;
+  }
+
+  .legacy-report-panel {
+    width: 260px !important;
+  }
+
+  .legacy-report-list {
+    width: 240px !important;
+  }
+}
+
+@media (max-height: 660px) {
+  .legacy-intensity-legend-list {
+    height: 185px !important;
+  }
+}
+
+@media (max-height: 635px) {
+  .legacy-intensity-legend-list {
+    display: none !important;
+  }
+}

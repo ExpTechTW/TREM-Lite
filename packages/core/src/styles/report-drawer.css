@@ -1,0 +1,189 @@
+/* Earthquake report drawer (legacy report/box.css geometry and state coupling). */
+.legacy-report-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: -15px;
+  z-index: 1001;
+  width: 340px;
+  max-width: 340px;
+  height: 100%;
+  transition: translate 0.2s cubic-bezier(0.3, 0, 0.8, 0.15);
+}
+
+.legacy-report-panel.is-closed {
+  translate: 93%;
+}
+
+.legacy-report-toggle {
+  position: absolute;
+  top: 5px;
+  left: 4px;
+  display: flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  color: #464646;
+  cursor: pointer;
+  overflow: hidden;
+  background: #464646;
+  border-radius: 5px;
+}
+
+.legacy-report-panel.is-closed .legacy-report-toggle {
+  left: 0px;
+}
+
+.legacy-report-list {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 10px;
+  width: 310px;
+  height: 100%;
+  padding: 2px 3px 3px;
+  overflow-y: auto;
+  background: #464646d9;
+  scrollbar-width: none;
+}
+
+.legacy-report-list::-webkit-scrollbar {
+  display: none;
+}
+
+.legacy-report-scrollbar-wrapper {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1001;
+  width: 8px;
+  height: 100%;
+  pointer-events: auto;
+  transition: opacity 0.15s ease;
+}
+
+.legacy-report-scrollbar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 7px;
+  cursor: pointer;
+  background: rgb(255 255 255 / 60%);
+  border: 1px solid #cfcfcf;
+  border-radius: 3px;
+  box-sizing: border-box;
+}
+
+.legacy-report-card {
+  position: relative;
+  display: flex;
+  margin-bottom: 4px;
+  flex-shrink: 0;
+  overflow: hidden;
+  color: var(--light);
+  cursor: pointer;
+  border: 1px solid #ffffff38;
+  border-radius: 15px;
+  background: #292929;
+  transition: background-color 0.4s ease;
+}
+
+.legacy-report-card.is-survey {
+  cursor: default;
+}
+
+.legacy-report-featured-content {
+  display: flex;
+  width: 100%;
+  padding: 10px;
+}
+
+.legacy-report-card:hover:not(.is-survey) {
+  background-color: #8a8a8ac7;
+}
+
+.legacy-report-card:not(.is-survey)::after {
+  position: absolute;
+  top: var(--y, 50%);
+  left: var(--x, 50%);
+  width: 200%;
+  height: 200%;
+  background-image: radial-gradient(circle, var(--light) 10%, transparent 10.01%);
+  background-repeat: no-repeat;
+  background-position: 50%;
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(10);
+  transition: transform 0.8s, opacity 0.8s;
+}
+
+.legacy-report-card:not(.is-survey):active::after {
+  opacity: 0.3;
+  transform: translate(-50%, -50%) scale(0);
+  transition: 0s;
+}
+
+.legacy-report-actions {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: space-evenly;
+  background: #292929c4;
+}
+
+.legacy-report-card:hover:not(.is-survey) .legacy-report-actions {
+  display: flex;
+}
+
+.legacy-report-actions button {
+  display: flex;
+  width: auto;
+  height: 22px;
+  padding: 3px;
+  align-items: center;
+  justify-content: center;
+  color: var(--light);
+  cursor: pointer;
+  border: 1px solid #ffffff47;
+  border-radius: 5px;
+  background: #505050;
+}
+
+.legacy-report-actions button:hover {
+  background: #252424;
+}
+
+.legacy-report-flashing {
+  animation: legacy-report-flash 1.5s infinite;
+}
+
+@keyframes legacy-report-flash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+  50% {
+    box-shadow: 0 0 0 3px var(--warning);
+  }
+}
+
+.legacy-version,
+.legacy-warning-banners,
+.legacy-rts-list {
+  transition: transform 0.6s ease;
+}
+
+.legacy-report-panel.is-closed ~ .legacy-version {
+  transform: translateX(313px);
+}
+
+.legacy-report-panel.is-closed ~ .legacy-warning-banners {
+  transform: translateX(315px);
+}
+
+.legacy-report-panel.is-closed ~ .legacy-rts-list {
+  transform: translateX(216%);
+}

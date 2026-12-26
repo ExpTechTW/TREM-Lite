@@ -1,0 +1,48 @@
+/* Status lights right of the clock (overlays/TimeBar.tsx): small, unboxed and
+   dim so they stay out of the way — green when a realtime stream works; red,
+   and fully lit, when it does not; grey while a replay has the streams
+   closed. The shadow keeps them legible on the map. */
+.legacy-status-lights {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 3px;
+}
+
+.legacy-status-light {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--light);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 2px #000, 0 0 1px #000;
+  opacity: 0.55;
+  cursor: default;
+}
+
+.legacy-status-dot {
+  width: 5px;
+  height: 5px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.legacy-status-light[data-state="ok"] .legacy-status-dot {
+  background: #34c759;
+}
+
+.legacy-status-light[data-state="down"] .legacy-status-dot {
+  background: #ff3b30;
+  box-shadow: 0 0 4px #ff3b30cc;
+}
+
+.legacy-status-light[data-state="down"] {
+  color: #ff6b61;
+  opacity: 1;
+}
+
+.legacy-status-light[data-state="paused"] .legacy-status-dot {
+  background: #8e8e93;
+}

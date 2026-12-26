@@ -1,0 +1,169 @@
+/* Windows up to 980px wide: smaller cards, a narrower report drawer. */
+@media (max-width: 980px) {
+  /* No height cap: capped at 147 px, the magnitude and depth spilled below
+     the card. It grows instead, and the readouts under it sit 1.5rem lower. */
+  .legacy-eew-panel:not(.is-pip) {
+    box-sizing: content-box;
+    min-width: 17rem;
+  }
+
+  .legacy-eew-panel:not(.is-pip) .legacy-eew-details {
+    height: auto;
+  }
+
+  .legacy-eew-panel:not(.is-pip) .legacy-eew-title {
+    margin-right: 5px;
+    font-size: 14px;
+  }
+
+  .legacy-eew-panel:not(.is-pip) .legacy-eew-body {
+    min-width: 0;
+    min-height: 85px;
+    gap: 0;
+  }
+
+  .legacy-eew-panel:not(.is-pip) .legacy-eew-intensity {
+    width: 55px;
+    height: 55px;
+    font-size: 35px;
+    line-height: normal;
+  }
+
+  .legacy-eew-panel:not(.is-pip) .legacy-eew-location {
+    font-size: 18px;
+  }
+
+  .legacy-eew-panel:not(.is-pip) .legacy-eew-more {
+    gap: 7px;
+  }
+
+  .legacy-eew-panel:not(.is-pip) .legacy-eew-measure-label {
+    margin-top: 5px;
+    font-size: 24px;
+  }
+
+  .legacy-eew-panel:not(.is-pip) .legacy-eew-measure-value {
+    margin-top: 14px;
+    min-width: 50px;
+    font-size: 20px;
+  }
+
+  .legacy-station-readout {
+    top: 11.05rem !important;
+    left: 0.3rem !important;
+  }
+
+  .legacy-current-station {
+    width: 175px !important;
+    height: 40px;
+    margin-top: 1px !important;
+  }
+
+  .legacy-current-station-info {
+    width: 130px !important;
+    margin-right: 0 !important;
+  }
+
+  .legacy-current-station-info > div:last-child {
+    font-size: 12px !important;
+  }
+
+  .legacy-current-station-loc {
+    font-size: 14px !important;
+  }
+
+  .legacy-current-station-intensity {
+    width: 40px !important;
+    height: 40px !important;
+  }
+
+  .legacy-rts-info {
+    height: 35px;
+    margin-top: 3px !important;
+    justify-content: center;
+  }
+
+  .legacy-max-panel {
+    top: calc(14rem + 4px) !important;
+    width: 9.3em;
+    flex-direction: column-reverse !important;
+  }
+
+  .legacy-max-intensity {
+    box-sizing: content-box;
+    width: 72px;
+    height: auto;
+    margin-top: 4px !important;
+    padding: 3px !important;
+  }
+
+  .legacy-max-intensity > span,
+  .legacy-max-pga > span {
+    font-size: 12px !important;
+  }
+
+  .legacy-max-intensity-badge {
+    width: 45px !important;
+    height: 45px !important;
+    font-size: 27px !important;
+  }
+
+  .legacy-max-pga {
+    box-sizing: content-box;
+    position: relative !important;
+    left: 4.5rem !important;
+    width: 70px;
+    height: 35px !important;
+    margin-top: -1px !important;
+  }
+
+  .legacy-rts-list {
+    right: 16.5rem !important;
+    bottom: 2px !important;
+    width: 125px !important;
+    min-height: fit-content !important;
+    max-height: 100px !important;
+  }
+
+  .legacy-rts-list-scroll {
+    height: auto !important;
+    max-height: 87px;
+  }
+
+  .legacy-report-panel {
+    width: 292px !important;
+    max-width: 292px;
+  }
+
+  .legacy-report-panel.is-closed {
+    translate: 92%;
+  }
+
+  .legacy-report-list {
+    right: -13px !important;
+    width: 275px !important;
+  }
+
+  .legacy-report-card {
+    width: 95%;
+  }
+
+  .legacy-report-featured-content {
+    padding: 6px;
+  }
+
+  .legacy-report-featured-badge {
+    width: 78px;
+    height: 78px;
+    font-size: 40px;
+  }
+
+  .legacy-version {
+    transform: translateX(51.36px);
+  }
+
+  .legacy-warning-banners {
+    width: auto !important;
+    transform: translateX(45px);
+  }
+}

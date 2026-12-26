@@ -1,0 +1,38 @@
+/* The old station cards use content-box widths and the browser's normal line
+   height. Reapply both so their measured outer widths remain 230px / 67px. */
+.legacy-station-readout,
+.legacy-max-panel,
+.legacy-version {
+  line-height: normal;
+}
+
+.legacy-current-station,
+.legacy-rts-info {
+  box-sizing: content-box;
+}
+
+.legacy-current-station {
+  height: 47.5px;
+}
+
+.legacy-rts-info {
+  height: 30px;
+}
+
+.legacy-current-station-info {
+  margin-right: 3px;
+}
+
+.legacy-max-intensity > span,
+.legacy-max-pga > span {
+  white-space: nowrap;
+}
+
+.legacy-max-intensity {
+  width: 103px;
+  height: 128px;
+}
+
+.legacy-max-pga {
+  height: 48px;
+}
