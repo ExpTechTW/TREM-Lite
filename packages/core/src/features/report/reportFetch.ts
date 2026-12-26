@@ -1,6 +1,6 @@
 import { HTTP_TIMEOUT, REPORT_LIMIT } from "@/lib/constants";
 import { HOST } from "@/lib/endpoints";
-import { fetchJson, http } from "@/lib/http";
+import { http } from "@/lib/http";
 import { createLogger } from "@/lib/logger";
 import type { ReportListItem } from "@/lib/types";
 
@@ -23,5 +23,5 @@ export async function fetchListText(): Promise<string | null> {
 
 /** One report with its town intensities, or null on any failure. */
 export function fetchReport(id: string): Promise<ReportListItem | null> {
-  return fetchJson<ReportListItem>(`${REPORTS}/${id}`, HTTP_TIMEOUT.REPORT);
+  return http.json<ReportListItem>(`${REPORTS}/${id}`, { timeout: HTTP_TIMEOUT.REPORT });
 }

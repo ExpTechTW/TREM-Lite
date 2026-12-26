@@ -11,7 +11,7 @@ import { distance } from "@/domain/distance";
 import { getConfig, writeConfig } from "@/lib/config";
 import { HTTP_TIMEOUT } from "@/lib/constants";
 import { API_1, HOST } from "@/lib/endpoints";
-import { fetchData } from "@/lib/http";
+import { http } from "@/lib/http";
 import { createLogger } from "@/lib/logger";
 import { mark } from "@/lib/perf";
 import { variable } from "@/lib/variable";
@@ -76,7 +76,7 @@ function keepFresh(
   const fetchList = async () => {
     let text: string;
     try {
-      const res = await fetchData(url, HTTP_TIMEOUT.RESOURCE);
+      const res = await http.request(url, { timeout: HTTP_TIMEOUT.RESOURCE });
       if (!res.ok) {
         log.warn(`${name} 取得失敗（HTTP ${res.status}），沿用現有的`);
         return;
