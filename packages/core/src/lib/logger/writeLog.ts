@@ -1,5 +1,5 @@
 /**
- * 寫下一行日誌：桌面版送到 Rust（logging.rs），網頁版存進 localStorage
+ * 寫下一行日誌：桌面版送到 Rust（src-tauri/src/logging），網頁版存進 localStorage
  * （logStore.ts），開發時與網頁版另外印到 console。
  */
 import { invoke } from "@tauri-apps/api/core";

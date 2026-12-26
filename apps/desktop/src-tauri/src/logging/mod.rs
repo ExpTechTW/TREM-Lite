@@ -181,7 +181,7 @@ mod tests {
 
     #[test]
     fn the_frontends_batch_deserializes() {
-        // What lib/logger.ts sends: `invoke("log_write", { lines })`.
+        // What lib/logger/writeLog.ts sends: `invoke("log_write", { lines })`.
         let lines: Vec<JsLine> = serde_json::from_str(
             r#"[{"t":1790000000042,"l":"info","s":"sse","m":"trem#1 撥出 https://x"},
                 {"t":1790000000043,"l":"debug","s":"http","m":"GET /a → 200"}]"#,
