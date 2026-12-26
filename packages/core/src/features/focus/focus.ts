@@ -8,7 +8,7 @@ import { getConfig, onConfigUpdated } from "@/lib/config";
 import { MAP } from "@/lib/constants";
 import { events } from "@/lib/events";
 import { createLogger } from "@/lib/logger";
-import type { Coord } from "@/lib/types";
+import type { Coord, TremConfig } from "@/lib/types";
 import { variable } from "@/lib/variable";
 
 const log = createLogger("focus");
@@ -54,6 +54,24 @@ function setLock(v: boolean): void {
   events.emit("FocusLockChange", v);
 }
 
+/** Whether the camera may move by itself at all: the user's setting. */
+export const autoZoom = (config: TremConfig = getConfig()) => !config["check-box"]["graphics-block-auto-zoom"];
+
+/**
+ * Hear of auto-zoom being turned on or off. `config-updated` carries the whole
+ * config, so every other setting — the volume, TTS — arrives here too: without
+ * the comparison, turning the volume down pulled the map back to the report.
+ */
+export function onAutoZoomChange(changed: (on: boolean) => void): void {
+  let was = autoZoom();
+  void onConfigUpdated((next) => {
+    const on = autoZoom(next);
+    if (on === was) return;
+    was = on;
+    changed(on);
+  });
+}
+
 /** Register the periodic auto-focus tick plus the EEW + MapLoad subscriptions. */
 export function initFocus(): void {
   setInterval(focus, 3000);
@@ -62,17 +80,10 @@ export function initFocus(): void {
   events.on("EewEnd", focus);
   events.on("MapLoad", onMapLoad);
 
-  let autoZoomEnabled = !getConfig()["check-box"]["graphics-block-auto-zoom"];
-  void onConfigUpdated((next) => {
-    const enabled = !next["check-box"]["graphics-block-auto-zoom"];
-    if (enabled === autoZoomEnabled) return;
-    autoZoomEnabled = enabled;
-    if (enabled) {
-      focusSoon();
-    } else {
-      // Return to the normal Taiwan view as soon as auto-zoom is disabled.
-      focus_reset(true);
-    }
+  onAutoZoomChange((on) => {
+    if (on) focusSoon();
+    // Return to the normal Taiwan view as soon as auto-zoom is disabled.
+    else focus_reset(true);
   });
 
   // The triggered stations change: follow at once rather than at the next
@@ -138,7 +149,7 @@ export function mouseDown(): boolean {
 
 /** Point the camera at what is happening, unless the user holds it or turned auto-zoom off. */
 export function focus(): void {
-  if (lock || getConfig()["check-box"]["graphics-block-auto-zoom"]) return;
+  if (lock || !autoZoom()) return;
 
   const { lpgm, intensity, rts, report } = variable.cache.bounds;
   const places = lpgm.length ? lpgm : intensity.length ? intensity : [...rts, ...variable.data.eew.map((eew) => eew.eq)];
@@ -153,7 +164,7 @@ export function focus(): void {
  */
 export function focus_reset(isBtn?: boolean): void {
   if (isBtn) setLock(false);
-  else if (getConfig()["check-box"]["graphics-block-auto-zoom"]) return;
+  else if (!autoZoom()) return;
 
   if (!variable.map) return;
   const phone = phonePadding();
