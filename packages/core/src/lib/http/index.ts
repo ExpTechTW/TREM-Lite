@@ -54,7 +54,6 @@ export const http = {
     }
   },
 
-
   /**
    * Long-lived response for SSE. Never cached, no timeout — the caller owns
    * the lifetime through `options.signal`.
@@ -74,7 +73,6 @@ export const http = {
     if (!res.ok) throw new HttpError(`HTTP ${res.status}: ${url}`, "NETWORK_ERROR");
     return res.bytes;
   },
-
 };
 
 /* ------------------------------------------------------------------------ *
