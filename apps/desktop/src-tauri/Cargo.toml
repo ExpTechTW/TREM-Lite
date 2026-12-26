@@ -49,7 +49,7 @@ rodio = { version = "0.23", default-features = false, features = ["playback", "m
 rusqlite = { version = "0.37", features = ["bundled"] }
 flate2 = "1"
 
-# The timer between update checks (src/updater.rs) and between endpoint probes
+# The timer between update checks (src/updater) and between endpoint probes
 # (src/http/endpoints.rs); the HTTP proxy's per-host gates and single flight
 # (src/http). Already in the tree through tauri.
 tokio = { version = "1", features = ["time", "sync"] }
@@ -58,7 +58,7 @@ sha2 = "0.10"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"
-# OTA (src/updater.rs): re-verifying a staged package's signature before it is
+# OTA (src/updater): re-verifying a staged package's signature before it is
 # installed. Both are already in the tree through the updater plugin; naming
 # them costs no build time.
 minisign-verify = "0.2"

@@ -1,6 +1,6 @@
 /**
  * A downloaded update, waiting for a restart (desktop). The updater (Rust,
- * updater.rs) downloads in the background and installs at the next launch;
+ * src/updater) downloads in the background and installs at the next launch;
  * this tells the user one is ready — the note above the clock, TimeBar.tsx —
  * and, with 設定 → 自動重新啟動以完成更新 on (the default), restarts for it
  * once nothing is going on: no EEW, no station alert, no intensity report on

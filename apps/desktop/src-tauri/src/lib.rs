@@ -108,8 +108,8 @@ pub fn run() {
             let start_hidden = updater::launch_hidden(
                 std::env::args_os().any(|arg| arg == "--start"),
                 config::check_box(app.handle(), "autostart-show-window").unwrap_or(false),
-                updater::restart_hidden(app.handle()),
-                updater::update_relaunch(app.handle()),
+                updater::markers::HIDDEN.is_fresh(app.handle()),
+                updater::markers::RELAUNCH.is_fresh(app.handle()),
                 // Same default as default.yml: a missing key means on.
                 config::check_box(app.handle(), "update-show-window").unwrap_or(true),
             );
@@ -118,8 +118,8 @@ pub fn run() {
             let reveal = move |app: &tauri::AppHandle| {
                 #[cfg(desktop)]
                 {
-                    updater::clear_restart_hidden(app);
-                    updater::clear_update_relaunch(app);
+                    updater::markers::HIDDEN.clear(app);
+                    updater::markers::RELAUNCH.clear(app);
                 }
                 if start_hidden {
                     log::info!(target: "app", "隱藏啟動（開機自動啟動或更新後重啟）：只在系統匣");

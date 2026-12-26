@@ -484,8 +484,8 @@ jobs:
           echo "published $TAG at $SHA; all $(wc -l </tmp/urls.txt | tr -d ' ') updater URLs answer 200"
 
       # Snapshots update snapshots, the way tauri-plugin-updater's docs set up
-      # a channel: the app chooses its endpoint at runtime (updater.rs), and a
-      # snapshot build reads updater/snapshot.json on the web build's Pages
+      # a channel: the app chooses its endpoint at runtime (updater/channel.rs),
+      # and a snapshot build reads updater/snapshot.json on the web build's Pages
       # site, a static copy of the newest snapshot's latest.json that web.yml
       # makes. A release keeps releases/latest, which never points at a
       # pre-release, so a snapshot never reaches it.
