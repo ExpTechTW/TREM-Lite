@@ -70,7 +70,7 @@ function keepFresh(
   name: string,
   url: string,
   parse: (text: string) => Record<string, Station>,
-  apply: (list: Record<string, Station>, text: string) => void,
+  apply: (list: Record<string, Station>) => void,
 ): void {
   let last = "";
   const fetchList = async () => {
@@ -99,7 +99,7 @@ function keepFresh(
       return;
     }
     last = text;
-    apply(list, text);
+    apply(list);
     log.info(`${name} 更新：${Object.keys(list).length} 站`);
   };
   void fetchList();

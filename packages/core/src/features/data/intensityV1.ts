@@ -20,18 +20,23 @@ export interface IntensityReport {
   area: Record<string, number[]>;
 }
 
+/** The highest level in an area, 0 when it lists none. */
+function highest(area: Record<string, number[]>): number {
+  const levels = Object.keys(area).map(Number).filter(Number.isFinite);
+  return levels.length ? Math.max(...levels) : 0;
+}
+
 export function readIntensityV1(value: unknown): IntensityReport[] | null {
   if (!Array.isArray(value)) return null;
   const out: IntensityReport[] = [];
   for (const r of value as Record<string, unknown>[]) {
     if (!r || !Number.isFinite(r.id) || !Number.isFinite(r.serial)) continue;
     const area = (r.area && typeof r.area === "object" ? r.area : {}) as Record<string, number[]>;
-    const levels = Object.keys(area).map(Number).filter(Number.isFinite);
     out.push({
       id: (r.id as number) * 1000,
       serial: r.serial as number,
       status: typeof r.status === "string" ? r.status : "",
-      max: levels.length ? Math.max(...levels) : 0,
+      max: highest(area),
       area,
     });
   }
@@ -70,13 +75,12 @@ export function readIntensityXml(xml: string): IntensityReport | null {
     if (level < 1) continue;
     area[level] = [...towns.matchAll(/<Town code="(\d+)"/g)].map((m) => Number(m[1]));
   }
-  const levels = Object.keys(area).map(Number);
   const infoType = head.match(/<InfoType>([^<]*)<\/InfoType>/)?.[1] ?? "";
   return {
     id,
     serial,
     status: STATUS[infoType] ?? infoType,
-    max: levels.length ? Math.max(...levels) : 0,
+    max: highest(area),
     area,
   };
 }

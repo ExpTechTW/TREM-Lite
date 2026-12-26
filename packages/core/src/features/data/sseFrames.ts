@@ -124,10 +124,6 @@ export interface FrameHandlers {
   bad?: (event: string, error: unknown) => void;
 }
 
-function asJson(text: string): unknown {
-  return JSON.parse(text) as unknown;
-}
-
 /**
  * Route one frame to its handler. Returns "close" when the server announced
  * it is closing: the caller ends the connection and reconnects.
@@ -140,7 +136,7 @@ export function dispatchFrame(frame: SseFrame, on: FrameHandlers): "close" | und
     case "info": {
       let greeting: Greeting | null = null;
       try {
-        const parsed = asJson(frame.data);
+        const parsed: unknown = JSON.parse(frame.data);
         if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) greeting = parsed as Greeting;
       } catch {
         /* not JSON: the raw text still goes to the handler */
@@ -152,7 +148,7 @@ export function dispatchFrame(frame: SseFrame, on: FrameHandlers): "close" | und
       let topic: string | null = null;
       let reason = frame.data;
       try {
-        const parsed = asJson(frame.data) as { topic?: unknown; reason?: unknown } | null;
+        const parsed = JSON.parse(frame.data) as { topic?: unknown; reason?: unknown } | null;
         if (parsed && typeof parsed.topic === "string") topic = parsed.topic;
         if (parsed && typeof parsed.reason === "string") reason = parsed.reason;
       } catch {
@@ -174,11 +170,10 @@ export function dispatchFrame(frame: SseFrame, on: FrameHandlers): "close" | und
       return undefined;
   }
 
-  let text: string;
   let value: unknown;
   try {
-    text = decodePayload(frame.data);
-    value = event === TOPIC.intensity ? text : asJson(text);
+    const text = decodePayload(frame.data);
+    value = event === TOPIC.intensity ? text : JSON.parse(text);
   } catch (e) {
     on.bad?.(event, e);
     return undefined;
