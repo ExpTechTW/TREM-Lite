@@ -15,7 +15,7 @@ import { eventHoldsMap, quietAudio, variable } from "@/lib/variable";
 import { ui } from "@/lib/variable.ui";
 
 import { raiseAlertSound, settleAlertSound } from "./alertSound";
-import { addDot, addIcon, addStationLayers, addZero, clearDots, drawDots, keepDots, redrawDots } from "./dots";
+import { addDot, addIcon, addStationLayers, clearDots, drawDots, keepDots, redrawDots } from "./dots";
 import { rankPlaces, strongestBand } from "./ranking";
 import { resendRts } from "./resend";
 import { ShakeGrid } from "./shakeLevel";
@@ -102,8 +102,7 @@ function readStations(rts: RtsData, stations: Record<string, Station>): Summary 
 
     if (alert && st.alert) {
       const level = intensity_float_to_int(st.i);
-      if (!overlay && level > 0) addIcon(level, lon, lat);
-      else if (!overlay && eewActive) addZero(lon, lat);
+      if (!overlay && (level > 0 || eewActive)) addIcon(level, lon, lat);
       else addDot(level, lon, lat);
 
       alerting.push({ lon, lat });

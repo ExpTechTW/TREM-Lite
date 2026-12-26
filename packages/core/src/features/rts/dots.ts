@@ -13,12 +13,13 @@ import { COLOR } from "@/lib/constants";
 
 import { RTS_PALETTE, rtsColorIndex } from "./palette";
 
+/** One source for them all, so a frame is one write: a dot has a colour `c`, a triggered station a level `i`. */
+const SOURCE = "rts";
 const DOT = 0;
 const ICON = 1;
-const ZERO = 2;
 
 /**
- * Four numbers a dot: kind, value (a palette index or a level), longitude,
+ * Four numbers a dot: kind, value (a dot's palette index, an icon's level), longitude,
  * latitude. Flat, so a frame of a thousand stations allocates no objects.
  */
 let frame: number[] = [];
@@ -35,12 +36,9 @@ export function addDot(i: number, lon: number, lat: number): void {
   frame.push(DOT, rtsColorIndex(i), lon, lat);
 }
 
+/** A level's icon, or for level 0 a dot in its colour. */
 export function addIcon(level: number, lon: number, lat: number): void {
   frame.push(ICON, level, lon, lat);
-}
-
-export function addZero(lon: number, lat: number): void {
-  frame.push(ZERO, 0, lon, lat);
 }
 
 /** Keep what the map shows, for a frame that brought no stations. */
@@ -64,32 +62,25 @@ export function drawDots(map: MlMap | null): void {
   }
   if (!stale && unchanged()) return;
 
-  const dots: GeoJSON.Feature[] = [];
-  const icons: GeoJSON.Feature[] = [];
-  const zeros: GeoJSON.Feature[] = [];
+  const features: GeoJSON.Feature[] = [];
   for (let k = 0; k < frame.length; k += 4) {
-    const [kind, value, lon, lat] = [frame[k], frame[k + 1], frame[k + 2], frame[k + 3]];
-    if (kind === DOT) dots.push(point(lon, lat, { c: RTS_PALETTE[value] }));
-    else if (kind === ICON) icons.push(point(lon, lat, { i: value }));
-    else zeros.push(point(lon, lat));
+    const value = frame[k + 1];
+    features.push(point(frame[k + 2], frame[k + 3], frame[k] === DOT ? { c: RTS_PALETTE[value] } : { i: value }));
   }
-  setFeatures(map, "rts", dots);
-  setFeatures(map, "markers-geojson", icons);
-  setFeatures(map, "markers-geojson-0", zeros);
+  setFeatures(map, SOURCE, features);
   [frame, shown] = [shown, frame];
   stale = false;
 }
 
 export function addStationLayers(map: MlMap): void {
-  addFeatureSource(map, "markers-geojson");
-  addFeatureSource(map, "markers-geojson-0");
-  addFeatureSource(map, "rts");
+  addFeatureSource(map, SOURCE);
 
   const radius = byZoom(4, 2, 12, 8);
   map.addLayer({
     id: "rts-layer",
     type: "circle",
-    source: "rts",
+    source: SOURCE,
+    filter: ["has", "c"],
     // The colour is baked into each dot (`c`). A 100-stop step expression here
     // was evaluated for every station on every redraw.
     paint: { "circle-color": ["get", "c"], "circle-radius": radius },
@@ -97,13 +88,15 @@ export function addStationLayers(map: MlMap): void {
   map.addLayer({
     id: "markers-0",
     type: "circle",
-    source: "markers-geojson-0",
+    source: SOURCE,
+    filter: ["==", ["get", "i"], 0],
     paint: { "circle-color": COLOR.INTENSITY[0], "circle-radius": radius },
   });
   map.addLayer({
     id: "markers",
     type: "symbol",
-    source: "markers-geojson",
+    source: SOURCE,
+    filter: [">", ["number", ["get", "i"], 0], 0],
     layout: {
       "symbol-sort-key": ["get", "i"],
       "symbol-z-order": "source",
