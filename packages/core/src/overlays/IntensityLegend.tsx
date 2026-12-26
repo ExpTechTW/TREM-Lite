@@ -24,15 +24,8 @@ const EDGE = "1px solid #2b2b2b";
  */
 function legendCeiling(): number {
   if (variable.cache.show_intensity || variable.cache.show_lpgm) return LEGEND_FULL;
-  let highest = 0;
-  for (const area of Object.values(variable.cache.eewIntensityArea)) {
-    if (!area || typeof area !== "object" || !("max_i" in area)) continue;
-    const max = (area as { max_i?: unknown }).max_i;
-    if (typeof max !== "number" || !Number.isFinite(max)) continue;
-    const level = Math.min(LEGEND_FULL, Math.max(0, Math.round(max)));
-    if (level > highest) highest = level;
-  }
-  return highest >= 1 ? highest : LEGEND_FULL;
+  const highest = Math.max(0, ...Object.values(variable.cache.eewIntensityArea).map((area) => area.max_i));
+  return Math.min(highest || LEGEND_FULL, LEGEND_FULL);
 }
 
 /** Left-side vertical intensity color scale (ports the intensity-color-list). */
