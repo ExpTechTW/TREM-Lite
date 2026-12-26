@@ -14,6 +14,8 @@ import { block, EEW_SNAPSHOT, GREETING, INTENSITY_XML, packed, reportData, RTS }
 interface Conn {
   url: URL;
   push: (text: string) => void;
+  /** The server ends it. */
+  end: () => void;
   closed: boolean;
 }
 
@@ -37,6 +39,7 @@ const server = Bun.serve({
           /* closed */
         }
       },
+      end: () => ctl.close(),
       closed: false,
     };
     const body = new ReadableStream<Uint8Array>({
@@ -104,7 +107,7 @@ describe("the live connection", () => {
 
   beforeAll(() => {
     manager = init({
-      reconnectDelay: 20,
+      reconnectDelay: 60,
       onRts: (v) => got.rts.push(v),
       onEew: (v) => got.eew.push(v),
       onIntensity: (v) => got.intensity.push(v),
@@ -189,11 +192,50 @@ describe("the live connection", () => {
     expect(streamStatus("eew").ok).toBe(true);
   });
 
+  test("a handover that ends before its greeting keeps the connection in use, and is tried again", async () => {
+    manager.setBackground(false);
+    await waitFor("the handover connection", () => conns.length === 4);
+    conns[3].end();
+    await waitFor("the second try", () => conns.length === 5);
+    expect(asked.slice(3)).toEqual([URL_LIVE, URL_LIVE]);
+    expect(conns[2].closed).toBe(false);
+    expect(streamStatus("eew").ok).toBe(true);
+    expect(got.connects).toBe(3);
+    conns[4].push(block("info", JSON.stringify(GREETING)));
+    await waitFor("the old connection closed", () => conns[2].closed);
+    expect(got.connects).toBe(4);
+  });
+
+  test("the old connection ending during a handover does not open a third", async () => {
+    manager.setBackground(true);
+    await waitFor("the handover connection", () => conns.length === 6);
+    conns[4].end();
+    await waitFor("the lights to go red", () => !streamStatus("eew").ok);
+    conns[5].push(block("info", JSON.stringify(GREETING)));
+    await waitFor("the greeting", () => got.connects === 5);
+    expect(streamStatus("eew").ok).toBe(true);
+    await new Promise((r) => setTimeout(r, 150)); // past the reconnect the old one asked for
+    expect(conns).toHaveLength(6);
+  });
+
+  test("another switch drops the handover under way", async () => {
+    manager.setBackground(false);
+    await waitFor("the first handover", () => conns.length === 7);
+    manager.setBackground(true);
+    await waitFor("the second handover", () => conns.length === 8);
+    await waitFor("the first one dropped", () => conns[6].closed);
+    expect(conns[5].closed).toBe(false);
+    conns[7].push(block("info", JSON.stringify(GREETING)));
+    await waitFor("the old connection closed", () => conns[5].closed);
+    expect(got.connects).toBe(6);
+    expect(conns).toHaveLength(8);
+  });
+
   test("stopping closes it and nothing reconnects", async () => {
     manager.abort();
-    await waitFor("the connection closed", () => conns[2].closed);
-    await new Promise((r) => setTimeout(r, 100));
-    expect(conns).toHaveLength(3);
+    await waitFor("the connection closed", () => conns[7].closed);
+    await new Promise((r) => setTimeout(r, 150));
+    expect(conns).toHaveLength(8);
     expect(streamStatus("eew").ok).toBe(false);
   });
 });
