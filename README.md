@@ -62,14 +62,9 @@ Linux 在下載的資料夾執行 `sudo apt install ./<檔名>.deb`，需要的�
 
 ## 資料來源
 
-**官方來源**
+**[交通部中央氣象署](https://www.cwa.gov.tw/)（CWA）** —— 強震即時警報與地震報告。
 
-- [交通部中央氣象署](https://www.cwa.gov.tw/)（CWA）—— 強震即時警報與地震報告
-- [國家災害防救科技中心](https://www.ncdr.nat.gov.tw/)（NCDR）
-
-**TREM-Net 臺灣即時地震觀測網**
-
-由 [ExpTech Studio](https://exptech.dev/) 自 2022 年 6 月起在全臺部署，由兩個子系統組成：**SE-Net**（強震觀測網，加速度儀）與 **MS-Net**（微震觀測網，速度儀），共同記錄地震發生時的完整波形。
+**TREM-Net 臺灣即時地震觀測網** —— 即時震度與震度速報。由 [ExpTech Studio](https://exptech.dev/) 自 2022 年 6 月起在全臺部署，由兩個子系統組成：**SE-Net**（強震觀測網，加速度儀）與 **MS-Net**（微震觀測網，速度儀），共同記錄地震發生時的完整波形。
 
 ## 開發
 
