@@ -817,8 +817,9 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     /// A plain-HTTP server answering from `reply` (by request count), and a
-    /// proxy whose client reaches it at http://test.exptech.dev. Requests go
-    /// through `request`, past the https/allow-list check.
+    /// proxy whose client reaches it at http://test.exptech.dev and at both
+    /// core API nodes. Requests go through `request`, past the https/allow-list
+    /// check.
     fn server(
         name: &str,
         reply: impl Fn(usize, &str) -> String + Send + Sync + 'static,
@@ -846,6 +847,8 @@ mod tests {
         // no_proxy: a system proxy would take the request away from the server.
         let client = reqwest::Client::builder()
             .resolve("test.exptech.dev", addr)
+            .resolve("api.core-tnn1.exptech.dev", addr)
+            .resolve("api.core-tyo1.exptech.dev", addr)
             .no_proxy()
             .build()
             .unwrap();
@@ -860,18 +863,25 @@ mod tests {
         (state, hits)
     }
 
-    async fn get(state: &ProxyState, path: &str) -> Result<Fetched, String> {
-        let url = format!("http://test.exptech.dev{path}");
-        let req = ProxyRequest {
-            url: url.clone(),
+    fn to(path: &str) -> ProxyRequest {
+        ProxyRequest {
+            url: format!("http://test.exptech.dev{path}"),
             method: None,
             headers: HashMap::new(),
             timeout_ms: Some(5_000),
             store: Some(true),
             max_age_ms: None,
-        };
-        let parsed = reqwest::Url::parse(&url).unwrap();
-        request(state, &req, "GET", parsed, "test.exptech.dev".into()).await
+        }
+    }
+
+    async fn send(state: &ProxyState, req: ProxyRequest) -> Result<Fetched, String> {
+        let parsed = reqwest::Url::parse(&req.url).unwrap();
+        let host = parsed.host_str().unwrap().to_string();
+        request(state, &req, "GET", parsed, host).await
+    }
+
+    async fn get(state: &ProxyState, path: &str) -> Result<Fetched, String> {
+        send(state, to(path)).await
     }
 
     fn http(status: &str, extra: &str, body: &str) -> String {
@@ -893,6 +903,102 @@ mod tests {
         let got = tauri::async_runtime::block_on(get(&state, "/a")).unwrap();
         assert_eq!((got.status, got.body.as_slice()), (200, &b"ok"[..]));
         assert_eq!(hits.load(Ordering::SeqCst), 3);
+    }
+
+    #[test]
+    fn a_failed_node_hands_over_to_the_other_at_once() {
+        let (state, hits) = server("failover", |_, req| {
+            if req.contains("api.core-tnn1.exptech.dev") {
+                http("503 Service Unavailable", "", "busy")
+            } else {
+                http("200 OK", "", "ok")
+            }
+        });
+        let mut req = to("");
+        req.url = "http://api.core.exptech.dev/f".into();
+        // Too short for a backoff: only a handover without one can succeed.
+        req.timeout_ms = Some(250);
+        let got = tauri::async_runtime::block_on(send(&state, req)).unwrap();
+        assert_eq!((got.status, got.body.as_slice()), (200, &b"ok"[..]));
+        assert_eq!(got.url, "http://api.core-tyo1.exptech.dev/f");
+        assert_eq!(hits.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn a_failure_with_nothing_stored_is_passed_on_after_the_last_try() {
+        let (state, hits) = server("lasttry", |n, _| {
+            http("500 Internal Server Error", "", &format!("broken {n}"))
+        });
+        let got = tauri::async_runtime::block_on(get(&state, "/down")).unwrap();
+        assert_eq!((got.status, got.body.as_slice()), (500, &b"broken 2"[..]));
+        assert_eq!((got.from_cache, got.stale), (false, false));
+        assert_eq!(hits.load(Ordering::SeqCst), 3);
+    }
+
+    #[test]
+    fn no_answer_at_all_is_an_error() {
+        let (state, hits) = server("noanswer", |_, _| String::new());
+        let error = tauri::async_runtime::block_on(get(&state, "/gone")).err();
+        assert!(error.is_some_and(|e| e.starts_with("network error: ")));
+        assert_eq!(hits.load(Ordering::SeqCst), 3);
+    }
+
+    #[test]
+    fn a_4xx_is_an_answer_and_is_not_retried() {
+        let (state, hits) = server("notfound", |_, _| http("404 Not Found", "", "none"));
+        let got = tauri::async_runtime::block_on(get(&state, "/none")).unwrap();
+        assert_eq!((got.status, got.body.as_slice()), (404, &b"none"[..]));
+        assert_eq!(hits.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn a_failure_with_a_stored_copy_serves_the_copy_as_stale() {
+        let (state, hits) = server("staleonerror", |n, _| match n {
+            0 => http("200 OK", "etag: \"v1\"\r\n", "kept"),
+            _ => http("502 Bad Gateway", "", "broken"),
+        });
+        tauri::async_runtime::block_on(async {
+            get(&state, "/stale").await.unwrap();
+            until_body(&state, "GET http://test.exptech.dev/stale", b"kept").await;
+            let got = get(&state, "/stale").await.unwrap();
+            assert_eq!((got.status, got.body.as_slice()), (200, &b"kept"[..]));
+            assert_eq!((got.from_cache, got.stale), (true, true));
+        });
+        assert_eq!(hits.load(Ordering::SeqCst), 4);
+    }
+
+    #[test]
+    fn a_cooling_host_without_a_copy_is_refused_when_the_wait_outlasts_the_timeout() {
+        let (state, hits) = server("refused", |_, _| {
+            http("429 Too Many Requests", "retry-after: 30\r\n", "slow down")
+        });
+        tauri::async_runtime::block_on(async {
+            // No time left to wait the 30 s out and ask again: the 429 itself.
+            assert_eq!(get(&state, "/d").await.unwrap().status, 429);
+            // While it cools, any path on the host is refused without asking.
+            let error = get(&state, "/e").await.err().unwrap();
+            assert!(error.starts_with("rate limited by test.exptech.dev for "));
+        });
+        assert_eq!(hits.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn an_unstored_request_neither_reads_nor_writes_the_cache() {
+        let (state, hits) = server("nostore", |_, req| {
+            assert!(!req.to_ascii_lowercase().contains("if-none-match"));
+            http("200 OK", "etag: \"v1\"\r\ncache-control: max-age=600\r\n", "live")
+        });
+        tauri::async_runtime::block_on(async {
+            for _ in 0..2 {
+                let mut req = to("/live");
+                req.store = Some(false);
+                let got = send(&state, req).await.unwrap();
+                assert_eq!((got.body.as_slice(), got.from_cache), (&b"live"[..], false));
+            }
+            state.cache.drain();
+            assert!(state.cache.get("GET http://test.exptech.dev/live").is_none());
+        });
+        assert_eq!(hits.load(Ordering::SeqCst), 2);
     }
 
     #[test]
