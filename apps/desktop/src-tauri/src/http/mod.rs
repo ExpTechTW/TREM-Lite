@@ -142,8 +142,9 @@ fn host_allowed(host: &str) -> bool {
     })
 }
 
-/// Every critical section is a map lookup or insert; a panic in one cannot
-/// leave a map half-written in a way worth refusing to read.
+/// Every critical section in this module is a map lookup or insert, or a few
+/// field writes; a panic in one cannot leave anything half-written in a way
+/// worth refusing to read.
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }

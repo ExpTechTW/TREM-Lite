@@ -21,6 +21,8 @@ use std::time::{Duration, Instant};
 
 use tauri_plugin_http::reqwest;
 
+use super::lock;
+
 const PROBE_EVERY: Duration = Duration::from_secs(30);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(4);
 /// Requests failed in a row before a node is taken out, without waiting for
@@ -175,6 +177,16 @@ pub struct Target {
     pub host: &'static str,
 }
 
+impl Target {
+    fn new(pool: usize, node: usize) -> Self {
+        Self {
+            pool,
+            node,
+            host: SERVICES[pool].nodes[node],
+        }
+    }
+}
+
 pub struct Endpoints {
     pools: Mutex<Vec<Pool>>,
     client: reqwest::Client,
@@ -188,49 +200,31 @@ impl Endpoints {
         }
     }
 
-    fn pools(&self) -> std::sync::MutexGuard<'_, Vec<Pool>> {
-        // Every critical section is a few field writes; a panic inside one
-        // cannot leave a pool half-updated in a way worth refusing to read.
-        self.pools.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
     /// The active node for a balanced name; `None` for any other host.
     pub fn route(&self, host: &str) -> Option<Target> {
         let pool = SERVICES.iter().position(|s| s.balanced == host)?;
-        let node = self.pools()[pool].active;
-        Some(Target {
-            pool,
-            node,
-            host: SERVICES[pool].nodes[node],
-        })
+        let node = lock(&self.pools)[pool].active;
+        Some(Target::new(pool, node))
     }
 
     /// Where to try again after `failed` did not answer: the fastest other
     /// healthy node. None when there is no such node — retrying one already
     /// known to be down would only double the wait.
     pub fn alternative(&self, failed: Target) -> Option<Target> {
-        let node = self.pools()[failed.pool].fastest(Some(failed.node))?;
-        Some(Target {
-            pool: failed.pool,
-            node,
-            host: SERVICES[failed.pool].nodes[node],
-        })
+        let node = lock(&self.pools)[failed.pool].fastest(Some(failed.node))?;
+        Some(Target::new(failed.pool, node))
     }
 
     /// The node a regional host belongs to, for outcomes reported by host.
     pub fn node(&self, host: &str) -> Option<Target> {
         SERVICES.iter().enumerate().find_map(|(pool, s)| {
             let node = s.nodes.iter().position(|&n| n == host)?;
-            Some(Target {
-                pool,
-                node,
-                host: s.nodes[node],
-            })
+            Some(Target::new(pool, node))
         })
     }
 
     pub fn report(&self, target: Target, ok: bool) {
-        let mut pools = self.pools();
+        let mut pools = lock(&self.pools);
         let pool = &mut pools[target.pool];
         let was_healthy = pool.nodes[target.node].healthy;
         pool.reported(target.node, ok);
@@ -260,7 +254,7 @@ impl Endpoints {
             }
         }
 
-        let mut pools = self.pools();
+        let mut pools = lock(&self.pools);
         for (pool, node, rtt) in results {
             let n = &pools[pool].nodes[node];
             match (n.healthy, rtt) {
