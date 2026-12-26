@@ -46,6 +46,14 @@
       "icons/icon.ico"
     ],
     "resources": [],
+    "linux": {
+      "deb": {
+        "compression": {
+          "type": "xz",
+          "level": 6
+        }
+      }
+    },
     "category": "Utility",
     "shortDescription": "Taiwan Real-time Earthquake Monitoring",
     "longDescription": "TREM (Taiwan Real-time Earthquake Monitoring) provides real-time earthquake information and earthquake early warnings."
