@@ -1,6 +1,6 @@
 /**
  * 啟動載入計時。在關鍵里程碑呼叫 `mark()`，輸出「距啟動 +Xms（Δ自上個里程碑）」，
- * 用來分析載入慢在哪一步。里程碑同時寫進日誌檔（見 logger.ts）。
+ * 用來分析載入慢在哪一步。里程碑同時寫進日誌檔（見 lib/logger）。
  *
  * 典型序列：boot → config-loaded → features-init → map-ready → station-loaded
  * → sse-rts-connected → report-loaded。相鄰里程碑的 Δ 就是各階段耗時。

@@ -1,7 +1,7 @@
 /**
  * Mutable app-state singleton — ported from `TREM.variable` in constant.js.
  *
- * The imperative data/feature layer (DataManager, rts/eew/… map drivers) reads
+ * The imperative data/feature layer (features/data, rts/eew/… map drivers) reads
  * and writes this object directly, exactly like the Electron app did. React
  * overlays stay reactive by subscribing to the `events` bus (see hooks/useTremEvent)
  * and pulling from here, plus the mutable `ui` object (variable.ui.ts) for shared
