@@ -2,7 +2,7 @@
  * Where the data comes from, and the one way to change it — ported from
  * archive/legacy/src/js/index/data/data.js.
  *
- *   play_mode 0  live: the SSE stream (dataHttp.ts)
+ *   play_mode 0  live: the SSE stream (liveStream.ts)
  *             2  a report's replay: the HTTP archives, polled at its clock
  *             3  a file replay: recorded frames under <appData>/replay
  *
@@ -19,10 +19,11 @@ import { now, realNow } from "@/lib/ntp";
 import type { EewData, RtsData } from "@/lib/types";
 import { variable, type TremVariable } from "@/lib/variable";
 
-import { abortAll, getData, init as openLiveStream, type SseManager } from "./dataHttp";
 import { processEew } from "./eewLifecycle";
 import { listFrames, readFrame, type ReplayFrame } from "./fileReplay";
+import { abortPolls, pollArchives } from "./httpReplay";
 import { processIntensity } from "./intensityLifecycle";
+import { openLiveStream, type LiveStream } from "./liveStream";
 import { LoopPace } from "./loopPace";
 import { processLpgm } from "./lpgmLifecycle";
 import { resetDomainState } from "./modeReset";
@@ -37,7 +38,7 @@ const MODE_NAME: Record<number, string> = { 0: "即時", 2: "報告重播", 3: "
 const pace = new LoopPace();
 let loopTimer: ReturnType<typeof setTimeout> | null = null;
 /** The live stream while play_mode is 0, from the loop's first run. */
-let stream: SseManager | null = null;
+let stream: LiveStream | null = null;
 /** A file replay's frames still to be played. */
 let frames: ReplayFrame[] = [];
 /** Bumped by every mode switch: an answer still pending across one is dropped. */
@@ -97,20 +98,22 @@ function whileLive<A extends unknown[]>(handler: (...args: A) => void): (...args
   };
 }
 
-function startStream(): SseManager {
-  return openLiveStream({
-    background: rtsAsleep(),
-    onRts: whileLive((rts) => {
-      setRts(rts);
-      variable.cache.last_data_time = realNow();
-    }),
-    onEew: whileLive((list) => processEew(list as EewData[])),
-    onIntensity: whileLive(processIntensity),
-    // Reports are report.ts's: it keeps the list, and fetches it again on
-    // each connection to fill what the stream does not replay.
-    onReport: whileLive((message) => events.emit("DataReport", message)),
-    onConnect: whileLive(() => events.emit("DataStreamUp")),
-  });
+function startStream(): LiveStream {
+  return openLiveStream(
+    {
+      onRts: whileLive((rts) => {
+        setRts(rts);
+        variable.cache.last_data_time = realNow();
+      }),
+      onEew: whileLive((list) => processEew(list as EewData[])),
+      onIntensity: whileLive(processIntensity),
+      // Reports are report.ts's: it keeps the list, and fetches it again on
+      // each connection to fill what the stream does not replay.
+      onReport: whileLive((message) => events.emit("DataReport", message)),
+      onConnect: whileLive(() => events.emit("DataStreamUp")),
+    },
+    rtsAsleep(),
+  );
 }
 
 // ─── replay ─────────────────────────────────────────────────────────────────
@@ -118,7 +121,7 @@ function startStream(): SseManager {
 /** A report's replay: one poll of the archives at the replay clock. */
 async function pollReplay(): Promise<void> {
   const asked = epoch;
-  const data = await getData(now());
+  const data = await pollArchives(now());
   if (asked !== epoch) return;
   if (!pace.record(!!(data.eew || data.rts))) return;
 
@@ -126,7 +129,7 @@ async function pollReplay(): Promise<void> {
   const shown = variable.data.rts;
   const silent = !rts && realNow() - variable.cache.last_data_time > LAST_DATA_TIMEOUT_ERROR;
   if (!shown || silent || (shown.time ?? 0) < (rts?.time ?? 0)) setRts(rts);
-  processEew(data.eew as EewData[] | null);
+  processEew(data.eew);
   if (data.intensity) processIntensity(data.intensity);
   if (data.lpgm) processLpgm(data.lpgm);
   if (rts) variable.cache.last_data_time = realNow();
@@ -176,8 +179,9 @@ export function switchPlayMode(mode: number, replay: TremVariable["replay"]): vo
   const at = replay.start_time ? `，從 ${new Date(replay.start_time).toLocaleString("zh-TW", { hour12: false })} 開始` : "";
   log.info(`資料模式：${MODE_NAME[variable.play_mode] ?? variable.play_mode} → ${MODE_NAME[mode] ?? mode}${at}`);
   epoch++;
-  abortAll();
+  stream?.abort();
   stream = null;
+  abortPolls();
   variable.play_mode = mode;
   variable.replay = replay;
   resetDomainState(mode);

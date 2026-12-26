@@ -10,7 +10,7 @@
 import { distance } from "@/domain/utils";
 import { getConfig, writeConfig } from "@/lib/config";
 import { HTTP_TIMEOUT } from "@/lib/constants";
-import { HOST } from "@/lib/endpoints";
+import { API_1, HOST } from "@/lib/endpoints";
 import { fetchData } from "@/lib/http";
 import { createLogger } from "@/lib/logger";
 import { mark } from "@/lib/perf";
@@ -18,8 +18,6 @@ import { variable } from "@/lib/variable";
 import type { Station } from "@/lib/types";
 
 const log = createLogger("station");
-/** Only api-1 serves the older list; api-2 and the lb/core nodes answer 404. */
-const LEGACY_STATION_HOST = "api-1.exptech.dev";
 
 /** localStorage keys. The legacy list keeps the key both lists once shared. */
 export const STATION_CACHE_KEY = "cache.stations";
@@ -58,7 +56,7 @@ export function parseStationCsv(text: string): Record<string, Station> {
 }
 
 const STATIONS_URL = `https://${HOST.coreStatic}/resource/station`;
-const LEGACY_STATIONS_URL = `https://${LEGACY_STATION_HOST}/api/v1/trem/station`;
+const LEGACY_STATIONS_URL = `https://${API_1}/api/v1/trem/station`;
 const parseLegacy = (text: string) => JSON.parse(text) as Record<string, Station>;
 
 /**

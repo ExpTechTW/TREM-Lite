@@ -1,5 +1,5 @@
 import { formatTime } from "@/domain/utils";
-import { streamStatus } from "@/features/data/dataHttp";
+import { streamStatus } from "@/features/data/streamStatus";
 import { restartForUpdate } from "@/features/update/update";
 import { now } from "@/lib/ntp";
 import { ui } from "@/lib/variable.ui";

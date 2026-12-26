@@ -63,9 +63,6 @@ mock.module("@/lib/http", () => ({
       });
     },
   },
-  withController: () => {
-    throw new Error("no polling in this test");
-  },
 }));
 mock.module("@/lib/logger", () => ({
   createLogger: () => {
@@ -81,7 +78,8 @@ mock.module("@/domain/utils", () => ({ search_loc_name: () => null, intensity_fl
 mock.module("@/features/box/polygons", () => ({ boxOf: () => null }));
 mock.module("@/lib/variable", () => ({ variable: { station: {} } }));
 
-const { init, streamStatus } = await import("../src/features/data/dataHttp");
+const { openLiveStream } = await import("../src/features/data/liveStream");
+const { streamStatus } = await import("../src/features/data/streamStatus");
 
 async function waitFor(what: string, ok: () => boolean, ms = 3000): Promise<void> {
   const until = Date.now() + ms;
@@ -103,17 +101,20 @@ describe("the live connection", () => {
     report: [] as unknown[],
     connects: 0,
   };
-  let manager: ReturnType<typeof init>;
+  let manager: ReturnType<typeof openLiveStream>;
 
   beforeAll(() => {
-    manager = init({
-      reconnectDelay: 60,
-      onRts: (v) => got.rts.push(v),
-      onEew: (v) => got.eew.push(v),
-      onIntensity: (v) => got.intensity.push(v),
-      onReport: (v) => got.report.push(v),
-      onConnect: () => got.connects++,
-    });
+    manager = openLiveStream(
+      {
+        onRts: (v) => got.rts.push(v),
+        onEew: (v) => got.eew.push(v),
+        onIntensity: (v) => got.intensity.push(v),
+        onReport: (v) => got.report.push(v),
+        onConnect: () => got.connects++,
+      },
+      false,
+      60,
+    );
   });
 
   afterAll(() => {

@@ -7,6 +7,11 @@
  * "phantom drift" between two regions' report sets.
  */
 export const HOST = {
+  /**
+   * The realtime API. (Its host was once a setting, 設定 → API 代理網域; the
+   * regional failover made it redundant, and any host outside ExpTech's broke
+   * the realtime data, the proxy only speaking to ExpTech.)
+   */
   lbApi: "api.lb.exptech.dev",
   lbStatic: "static.lb.exptech.dev",
   coreApi: "api.core.exptech.dev",
@@ -14,11 +19,8 @@ export const HOST = {
 } as const;
 
 /**
- * The realtime API's host: the balanced LB name, routed to a healthy regional
- * node like any other. (It was once a setting, 設定 → API 代理網域; the
- * regional failover made it redundant, and any host outside ExpTech's broke
- * the realtime data, the proxy only speaking to ExpTech.)
+ * The one server contacted by its own name, for the data of the older station
+ * network, which nothing else has: api-2 and the lb/core nodes answer its
+ * station list with 404 and the lpgm archive with 401.
  */
-export function lbApiHost(): string {
-  return HOST.lbApi;
-}
+export const API_1 = "api-1.exptech.dev";
