@@ -1,15 +1,7 @@
 /** Typed accessor for the Taiwan region lookup table (from region.bin). */
 import regionBinUrl from "@/data/region.bin?url";
-import { decodeRegion } from "@/data/bindata";
+import { decodeRegion, type Region } from "@/data/bindata";
 import { http } from "@/lib/http";
-
-export interface RegionInfo {
-  code: number;
-  lat: number;
-  lon: number;
-}
-
-export type Region = Record<string, Record<string, RegionInfo>>;
 
 // Loaded async from the compact binary (kept out of the JS bundle). Starts empty
 // and is filled in place, so existing `import { region }` consumers keep working;

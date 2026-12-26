@@ -3,6 +3,7 @@
  * tool/data/encode-data.mjs. Lossless: values are reconstructed exactly (see the
  * scale/decimal argument in the encoder).
  */
+import type { Coord } from "@/lib/types";
 
 /** Sequential reader (unsigned-LEB128 varints, LE f64, length-prefixed utf8). */
 class Reader {
@@ -77,10 +78,8 @@ export function decodeTimeTable(buf: ArrayBuffer | Uint8Array): TimeTable {
   return table;
 }
 
-export interface RegionTown {
+export interface RegionTown extends Coord {
   code: number;
-  lat: number;
-  lon: number;
 }
 export type Region = Record<string, Record<string, RegionTown>>;
 
