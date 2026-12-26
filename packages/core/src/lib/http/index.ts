@@ -32,9 +32,6 @@ import { tauriBackend } from "./tauriBackend";
 import { webBackend } from "./webBackend";
 import { HttpError, HttpResponse, type HttpBackend, type HttpOptions } from "./types";
 
-export { HttpError, HttpResponse } from "./types";
-export type { HttpMeta, HttpMethod, HttpOptions } from "./types";
-
 const backend: HttpBackend = inTauri ? tauriBackend : webBackend;
 
 export const http = {

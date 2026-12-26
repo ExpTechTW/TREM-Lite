@@ -32,7 +32,7 @@ const REFRESH_MS = 300_000;
  *
  *   loc_code,id,lat,lon,floor,code,net,time,work
  */
-export function parseStationCsv(text: string): Record<string, Station> {
+function parseStationCsv(text: string): Record<string, Station> {
   const [header, ...rows] = text.trim().split(/\r?\n/);
   const cols = header.split(",").map((c) => c.trim());
   const col = (name: string) => cols.indexOf(name);

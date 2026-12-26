@@ -73,7 +73,7 @@ async function measure(): Promise<{ offset_ms: number; rtt_ms: number; via: stri
 }
 
 /** Measure the offset once; a failed or slow measurement keeps the last one. */
-export async function syncClock(): Promise<void> {
+async function syncClock(): Promise<void> {
   try {
     const r = await measure();
     if (r.rtt_ms > MAX_RTT_MS) throw new Error(`來回 ${Math.round(r.rtt_ms)}ms，超過 ${MAX_RTT_MS}ms 不採用`);

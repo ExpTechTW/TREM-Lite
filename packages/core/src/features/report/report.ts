@@ -22,7 +22,7 @@ import { initReportMap } from "./reportMap";
 import { endUpdate, onReportRelease } from "./shownReport";
 
 export { getActiveReplayReportId, getReports } from "./reportList";
-export { forgetReportPoint, reportPointShown, showReportPoint } from "./reportMap";
+export { forgetReportPoint, showReportPoint } from "./reportMap";
 
 /** Open the CWA / TREM web page for a report. */
 export function openReportUrl(item: ReportListItem): void {

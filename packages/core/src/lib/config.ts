@@ -38,7 +38,7 @@ function describe(config: TremConfig): string {
 }
 
 /** Mirrors src-tauri/default.yml — used as the browser-mode / fallback config. */
-export const DEFAULT_CONFIG: TremConfig = {
+const DEFAULT_CONFIG: TremConfig = {
   ver: 10,
   "realtime-station-id": "1C10848",
   /** No earthquake on the map: the latest report, as before this setting existed. */

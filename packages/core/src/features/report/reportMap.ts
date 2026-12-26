@@ -71,11 +71,6 @@ export function forgetReportPoint(): void {
   fittedAt = "";
 }
 
-/** A report is the one currently drawn. Used to skip clearing an empty source. */
-export function reportPointShown(): boolean {
-  return plottedReport !== null;
-}
-
 /** Plot a report's town-level intensity points + epicenter cross. */
 export function showReportPoint(data: ReportListItem | null): void {
   if (!data || !variable.map) return;

@@ -17,8 +17,7 @@
 import { installGlobalLogging } from "./capture";
 import { pad, writeLog, type Level } from "./writeLog";
 
-export { installGlobalLogging, reactRootErrorHandlers } from "./capture";
-export { describe } from "./writeLog";
+export { reactRootErrorHandlers } from "./capture";
 
 installGlobalLogging();
 

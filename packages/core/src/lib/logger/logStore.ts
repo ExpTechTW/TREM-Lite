@@ -33,7 +33,7 @@ const KEY_RE = /^trem\.log\/(\d{4}\/\d{2}\/\d{2}\/\d{2})\.log\.(gz|\d+)$/;
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** `YYYY/MM/DD/HH`，本地時間。 */
-export function hourOf(t: number): string {
+function hourOf(t: number): string {
   const d = new Date(t);
   return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${pad(d.getHours())}`;
 }
@@ -168,7 +168,7 @@ let tidying = false;
  * 壓縮已過的小時、刪掉 7 天前的、把總量壓在 LIMIT 以下。回傳做了什麼，供記錄。
  * 正在寫的那個小時不動：它隨時會續寫。
  */
-export async function tidy(now = Date.now()): Promise<{ zipped: number; removed: number }> {
+async function tidy(now = Date.now()): Promise<{ zipped: number; removed: number }> {
   const done = { zipped: 0, removed: 0 };
   const ls = storage();
   if (!ls || tidying) return done;
