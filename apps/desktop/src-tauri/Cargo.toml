@@ -39,7 +39,7 @@ serde_yaml = "0.9"
 
 # Audio playback lives entirely in Rust (rodio) so OBS window capture works.
 # 0.23 brings cpal 0.18, whose default-device stream reports when the system
-# default output changes or goes away (audio.rs reopens on it). Only MP3 clips
+# default output changes or goes away (src/audio reopens on it). Only MP3 clips
 # are played, so the other decoders and recording stay off.
 rodio = { version = "0.23", default-features = false, features = ["playback", "mp3"] }
 

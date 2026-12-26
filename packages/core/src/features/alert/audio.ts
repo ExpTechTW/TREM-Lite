@@ -1,6 +1,6 @@
 /**
  * Audio wiring — subscribes to domain events and forwards them to the Rust
- * audio engine (see src-tauri/src/audio.rs). Ported from the routing logic of
+ * audio engine (see src-tauri/src/audio). Ported from the routing logic of
  * archive/legacy/src/js/index/core/audio.js. On desktop all playback happens in Rust,
  * with the queue/priority/volume rules; on the web, webAudio.ts plays the same
  * clips by the same rules. Speech is handled separately by speech.ts so

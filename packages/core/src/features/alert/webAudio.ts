@@ -1,6 +1,6 @@
 /**
  * The web's sound effects: the desktop Rust engine's rules (src-tauri/src/
- * audio.rs), on the browser's Web Audio.
+ * audio), on the browser's Web Audio.
  *
  *   * 4 independent serial queues: `eew`, `pga`, `shindo`, `update`. Each
  *     plays one clip at a time, in order; different queues overlap.
