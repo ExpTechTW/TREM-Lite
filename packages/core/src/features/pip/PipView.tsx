@@ -4,7 +4,7 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ExternalLink, X } from "lucide-react";
 
-import type { PipPayload } from "@/lib/pipBridge";
+import type { PipPayload } from "@/features/pip/pipBridge";
 import { inTauri } from "@/lib/env";
 import type { EewDisplay, RtsTriggerDisplay } from "@/lib/variable.ui";
 import { EewPanel } from "@/overlays/EewInfoBox";

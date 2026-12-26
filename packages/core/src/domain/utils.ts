@@ -1,5 +1,5 @@
 /**
- * Shared helpers — ported from legacy/src/js/index/utils/utils.js.
+ * Shared helpers — ported from archive/legacy/src/js/index/utils/utils.js.
  * Pure functions + a couple of browser (Image/SVG) helpers used for map sprites.
  */
 import { COLOR } from "@/lib/constants";

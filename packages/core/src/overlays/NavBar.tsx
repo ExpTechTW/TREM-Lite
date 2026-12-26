@@ -3,7 +3,7 @@ import { Crosshair, Settings } from "lucide-react";
 
 import { SettingsModal } from "@/features/settings/SettingsApp";
 import { inTauri } from "@/lib/env";
-import { openSettings } from "@/lib/windows";
+import { openSettings } from "@/features/window/windows";
 import { focus_reset, isAutoFocusLocked } from "@/features/focus/focus";
 import { useTremEvent } from "@/hooks/useTremEvent";
 

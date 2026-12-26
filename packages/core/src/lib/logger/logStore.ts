@@ -12,7 +12,7 @@
  * 報告的快取，所以日誌總量另有上限 LIMIT，超過就從最舊的小時刪起——兩條規則先到
  * 的那條生效。
  */
-import { inTauri } from "./env";
+import { inTauri } from "@/lib/env";
 
 const PREFIX = "trem.log/";
 /** 一段最多幾個字元。 */

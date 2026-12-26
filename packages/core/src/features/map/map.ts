@@ -1,5 +1,5 @@
 /**
- * Map bootstrap — ported from legacy/src/js/index/map.js.
+ * Map bootstrap — ported from archive/legacy/src/js/index/map.js.
  * MapLibre runs natively in the webview. Marker PNGs are now bundled Vite assets.
  */
 import maplibregl, { type Map as MlMap } from "maplibre-gl";
@@ -11,10 +11,10 @@ import cross2Png from "@/assets/map/cross2.png";
 import cross3Png from "@/assets/map/cross3.png";
 import cross4Png from "@/assets/map/cross4.png";
 import { COLOR, MAP } from "@/lib/constants";
-import { proxied, registerMapProtocol } from "@/lib/http/mapProtocol";
+import { proxied, registerMapProtocol } from "@/features/map/mapProtocol";
 import { events } from "@/lib/events";
 import { createLogger } from "@/lib/logger";
-import { repaintTowns } from "@/lib/mapSource";
+import { repaintTowns } from "@/features/map/mapSource";
 import { mark } from "@/lib/perf";
 import { eventHoldsMap, variable } from "@/lib/variable";
 import { isAutoFocusLocked } from "@/features/focus/focus";

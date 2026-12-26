@@ -1,10 +1,10 @@
-// Ported from legacy/src/js/index/core/rts.js
+// Ported from archive/legacy/src/js/index/core/rts.js
 import { type ExpressionSpecification, type Map as MlMap } from "maplibre-gl";
 
 import { COLOR, SHOW_REPORT } from "@/lib/constants";
 import { getConfig, idleMap, onConfigUpdated } from "@/lib/config";
 import { events } from "@/lib/events";
-import { setFeatures } from "@/lib/mapSource";
+import { setFeatures } from "@/features/map/mapSource";
 import { eventHoldsMap, variable } from "@/lib/variable";
 import { ui } from "@/lib/variable.ui";
 import type { ReportListItem } from "@/lib/types";

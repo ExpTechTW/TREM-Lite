@@ -1,4 +1,4 @@
-// Ported from legacy/src/js/index/core/report.js
+// Ported from archive/legacy/src/js/index/core/report.js
 // The scrollable list UI moves to a React overlay (overlays/ReportPanel.tsx);
 // this module keeps the data fetching, map points, and lifecycle events.
 import { openUrl as openExternal } from "@tauri-apps/plugin-opener";
@@ -7,7 +7,7 @@ import { getConfig, idleMap, onConfigUpdated } from "@/lib/config";
 import { REPORT_LIMIT, HTTP_TIMEOUT, SHOW_REPORT } from "@/lib/constants";
 import { HOST } from "@/lib/endpoints";
 import { events } from "@/lib/events";
-import { setFeatures } from "@/lib/mapSource";
+import { setFeatures } from "@/features/map/mapSource";
 import { fetchJson, http } from "@/lib/http";
 import { createLogger } from "@/lib/logger";
 import { now } from "@/lib/ntp";

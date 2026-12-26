@@ -6,11 +6,11 @@ import {
 } from "@tauri-apps/plugin-notification";
 
 import { formatTimestamp, int_to_string, search_loc_name } from "@/domain/utils";
-import { inTauri } from "./env";
-import { events } from "./events";
-import { createLogger } from "./logger";
-import type { EewData, ReportListItem } from "./types";
-import { variable } from "./variable";
+import { inTauri } from "@/lib/env";
+import { events } from "@/lib/events";
+import { createLogger } from "@/lib/logger";
+import type { EewData, ReportListItem } from "@/lib/types";
+import { variable } from "@/lib/variable";
 
 let initialized = false;
 let permission: boolean | null = null;

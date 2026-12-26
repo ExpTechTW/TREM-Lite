@@ -20,7 +20,7 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 
-import { inTauri } from "./env";
+import { inTauri } from "@/lib/env";
 import { appendLine, startLogStore } from "./logStore";
 
 type Level = "trace" | "debug" | "info" | "warn" | "error";

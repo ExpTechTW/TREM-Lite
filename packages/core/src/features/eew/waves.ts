@@ -5,11 +5,11 @@
 import { EEWCalculator } from "@/domain/eewCalculator";
 import type { TimeTable } from "@/domain/eewCalculator";
 import timeBinUrl from "@/data/time.bin?url";
-import { decodeTimeTable } from "@/lib/bindata";
+import { decodeTimeTable } from "@/data/bindata";
 import { http } from "@/lib/http";
 
-// P/S travel-time table, loaded from the compact binary (scripts/encode-data.mjs
-// + lib/bindata.ts) instead of inlining the 1 MB JSON into the bundle. Async —
+// P/S travel-time table, loaded from the compact binary (tool/data/encode-data.mjs
+// + data/bindata.ts) instead of inlining the 1 MB JSON into the bundle. Async —
 // only needed once an EEW is active, which is long after startup.
 let calculator: EEWCalculator | null = null;
 void http

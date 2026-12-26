@@ -4,7 +4,7 @@
  * from the compact binary, out of the JS bundle.
  */
 import boxBinUrl from "@/data/box.bin?url";
-import { type BoxFeature, decodeBox } from "@/lib/bindata";
+import { type BoxFeature, decodeBox } from "@/data/bindata";
 import { http } from "@/lib/http";
 
 let boxes: BoxFeature[] = [];

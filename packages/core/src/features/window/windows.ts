@@ -1,8 +1,8 @@
 /** Create/focus the secondary Tauri windows (settings, pip). */
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import type { BackgroundThrottlingPolicy } from "@tauri-apps/api/window";
-import { inTauri } from "./env";
-import { createLogger } from "./logger";
+import { inTauri } from "@/lib/env";
+import { createLogger } from "@/lib/logger";
 
 const log = createLogger("window");
 

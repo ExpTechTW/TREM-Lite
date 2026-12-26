@@ -1,17 +1,17 @@
 /**
- * Data ingestion state machine — ported from legacy/src/js/index/data/data.js.
+ * Data ingestion state machine — ported from archive/legacy/src/js/index/data/data.js.
  * SSE (live) / HTTP polling / file-replay, normalizing payloads and emitting all
  * the domain lifecycle events. Replay files use tauri-plugin-fs instead of fs-extra.
  */
 import { readDir, readTextFile, BaseDirectory } from "@tauri-apps/plugin-fs";
 
-import { stopAll as stopSounds } from "@/lib/audioClient";
+import { stopAll as stopSounds } from "@/features/alert/audio";
 import { HTTP_TIMEOUT, LAST_DATA_TIMEOUT_ERROR, EEW_AUTHOR } from "@/lib/constants";
 import { inTauri } from "@/lib/env";
 import { events } from "@/lib/events";
 import { createLogger, fmtDur } from "@/lib/logger";
 import { now, realNow } from "@/lib/ntp";
-import { stopSpeech } from "@/lib/speechClient";
+import { stopSpeech } from "@/features/alert/speech";
 import { variable, type TremVariable } from "@/lib/variable";
 import { ui } from "@/lib/variable.ui";
 import type { EewData } from "@/lib/types";

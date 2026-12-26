@@ -1,6 +1,6 @@
 /**
  * Dedicated decoders for the compact binary data files produced by
- * scripts/encode-data.mjs. Lossless: values are reconstructed exactly (see the
+ * tool/data/encode-data.mjs. Lossless: values are reconstructed exactly (see the
  * scale/decimal argument in the encoder).
  */
 

@@ -6,12 +6,12 @@
 import { emit, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 
-import { getConfig } from "./config";
-import { inTauri } from "./env";
-import { events } from "./events";
-import type { EewDisplay, RtsTriggerDisplay } from "./variable.ui";
-import { ui } from "./variable.ui";
-import { ensurePipWindow } from "./windows";
+import { getConfig } from "@/lib/config";
+import { inTauri } from "@/lib/env";
+import { events } from "@/lib/events";
+import type { EewDisplay, RtsTriggerDisplay } from "@/lib/variable.ui";
+import { ui } from "@/lib/variable.ui";
+import { ensurePipWindow } from "@/features/window/windows";
 
 let last = "";
 /** The PiP window was shown and not hidden since: only then is there anything to hide. */

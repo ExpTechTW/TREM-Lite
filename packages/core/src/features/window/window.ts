@@ -1,6 +1,6 @@
 /**
  * Native window attention controller. This is the Tauri counterpart of
- * legacy/src/js/index/core/window.js: alert events respect the same four
+ * archive/legacy/src/js/index/core/window.js: alert events respect the same four
  * settings and bring the main window back to the foreground. PiP, which
  * stands in for that window while it is hidden, has its own toggle.
  */
@@ -9,7 +9,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getConfig, onConfigUpdated } from "@/lib/config";
 import { inTauri } from "@/lib/env";
 import { events } from "@/lib/events";
-import { hasPipContent, hidePip, isPipEnabled, showPipForCurrentAlert } from "@/lib/pipBridge";
+import { hasPipContent, hidePip, isPipEnabled, showPipForCurrentAlert } from "@/features/pip/pipBridge";
 
 let initialized = false;
 let mainUnavailable = false;

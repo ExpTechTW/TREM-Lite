@@ -1,4 +1,4 @@
-// Ported from legacy/src/js/index/core/box.js
+// Ported from archive/legacy/src/js/index/core/box.js
 //
 // What flashes on the map while stations are triggered — that is, while there
 // are boxes to show. Two ways, by whether the RTS feed lists an earthquake
@@ -18,11 +18,11 @@ import type { ExpressionSpecification } from "maplibre-gl";
 
 import { COLOR } from "@/lib/constants";
 import { events } from "@/lib/events";
-import type { BoxFeature as BinBoxFeature } from "@/lib/bindata";
+import type { BoxFeature as BinBoxFeature } from "@/data/bindata";
 import type { EewData, RtsData, RtsEq } from "@/lib/types";
 import { variable } from "@/lib/variable";
 import { distance, intensity_float_to_int } from "@/domain/utils";
-import { replaceFeatures, setFeatures } from "@/lib/mapSource";
+import { replaceFeatures, setFeatures } from "@/features/map/mapSource";
 import { now } from "@/lib/ntp";
 import { createCircleFeature, waveCalculator } from "@/features/eew/waves";
 

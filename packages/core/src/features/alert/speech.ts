@@ -1,12 +1,12 @@
 /** zh-TW speech announcements corresponding to the legacy speak-tts wiring. */
 import { extractLocation, int_to_string, search_loc_name } from "@/domain/utils";
 
-import { INTENSITY_LIST } from "./constants";
-import { getConfig } from "./config";
-import { events } from "./events";
-import { createLogger } from "./logger";
-import type { ReportListItem } from "./types";
-import { variable } from "./variable";
+import { INTENSITY_LIST } from "@/lib/constants";
+import { getConfig } from "@/lib/config";
+import { events } from "@/lib/events";
+import { createLogger } from "@/lib/logger";
+import type { ReportListItem } from "@/lib/types";
+import { variable } from "@/lib/variable";
 
 interface EewSpeechState {
   lastLoc: string;

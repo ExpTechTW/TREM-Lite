@@ -1,4 +1,4 @@
-// Ported from legacy/src/js/index/core/eew.js
+// Ported from archive/legacy/src/js/index/core/eew.js
 /**
  * EEW map driver — draws per-EEW P/S great-circle wavefronts and feeds the
  * (now React) info box via `ui.currentEew`. DOM writes live in React while
@@ -15,7 +15,7 @@ import { refresh_cross } from "@/features/cross/cross";
 import { mouseDown } from "@/features/focus/focus";
 import { COLOR } from "@/lib/constants";
 import { events } from "@/lib/events";
-import { replaceFeatures } from "@/lib/mapSource";
+import { replaceFeatures } from "@/features/map/mapSource";
 import { now, realNow } from "@/lib/ntp";
 import type { Ans, EewData } from "@/lib/types";
 import { ui } from "@/lib/variable.ui";

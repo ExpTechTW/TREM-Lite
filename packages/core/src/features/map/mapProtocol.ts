@@ -19,7 +19,7 @@ import maplibregl from "maplibre-gl";
 
 import { createLogger } from "@/lib/logger";
 
-import { http } from "./index";
+import { http } from "@/lib/http";
 
 const SCHEME = "trem";
 /** The scheme as a request's URL starts with it, compiled once for every tile. */

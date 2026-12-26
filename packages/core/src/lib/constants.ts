@@ -1,5 +1,5 @@
 /**
- * Static app constants — ported from legacy/src/js/index/constant.js `TREM.constant`.
+ * Static app constants — ported from archive/legacy/src/js/index/constant.js `TREM.constant`.
  * Colors are the single source of truth shared with styles/globals.css tokens.
  */
 
@@ -62,7 +62,7 @@ export const COLOR = {
   } as Record<number, string>,
 } as const;
 
-/** Logical clip names — playback happens in Rust (see lib/audioClient.ts). */
+/** Logical clip names — playback happens in Rust (see lib/audio.ts). */
 export const AUDIO = {
   ALERT: "ALERT",
   EEW: "EEW",

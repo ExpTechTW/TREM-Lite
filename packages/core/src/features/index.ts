@@ -1,14 +1,14 @@
 /**
  * Boots every feature module. Mirrors the load order of the old
- * legacy/src/js/index/require.js. All subscriptions must be registered BEFORE
+ * archive/legacy/src/js/index/require.js. All subscriptions must be registered BEFORE
  * the map emits `MapLoad`, so call initFeatures() then setupMap().
  */
-import { initAudio } from "@/lib/audioClient";
-import { initAutostart } from "@/lib/autostartClient";
+import { initAudio } from "@/features/alert/audio";
+import { initAutostart } from "@/features/window/autostart";
 import { createLogger } from "@/lib/logger";
-import { initPipBridge } from "@/lib/pipBridge";
-import { initNotifications } from "@/lib/notificationClient";
-import { initSpeech } from "@/lib/speechClient";
+import { initPipBridge } from "@/features/pip/pipBridge";
+import { initNotifications } from "@/features/alert/notifications";
+import { initSpeech } from "@/features/alert/speech";
 
 import { initEventLog } from "./log/eventLog";
 import { initData } from "./data/data";

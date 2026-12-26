@@ -10,7 +10,7 @@ import { App } from "@/App";
 mark("boot");
 
 // Dev-only: expose the runtime singletons so the headless-WebKit debug harness
-// (scripts/debug-live.mjs) can inspect map sources / data without a UI.
+// (tool/dev/debug-live.mjs) can inspect map sources / data without a UI.
 if (import.meta.env.DEV) {
   void Promise.all([import("@/lib/variable"), import("@/lib/events"), import("@/lib/variable.ui")]).then(
     ([{ variable }, { events }, { ui }]) => {

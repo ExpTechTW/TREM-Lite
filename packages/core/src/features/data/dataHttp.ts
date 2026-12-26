@@ -1,5 +1,5 @@
 /**
- * SSE + multi-endpoint HTTP client — ported from legacy/src/js/index/data/http.js.
+ * SSE + multi-endpoint HTTP client — ported from archive/legacy/src/js/index/data/http.js.
  *
  * Everything here is realtime: the SSE stream never ends, and the polling path
  * (used by HTTP replay) asks for a different second each time. Both run with

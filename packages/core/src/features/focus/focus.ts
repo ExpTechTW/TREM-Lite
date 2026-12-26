@@ -1,4 +1,4 @@
-// Ported from legacy/src/js/index/core/focus.js
+// Ported from archive/legacy/src/js/index/core/focus.js
 import maplibregl, { type FitBoundsOptions, type LngLatBoundsLike, type Map as MlMap } from "maplibre-gl";
 
 import { getConfig, onConfigUpdated } from "@/lib/config";

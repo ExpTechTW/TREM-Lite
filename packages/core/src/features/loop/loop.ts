@@ -1,4 +1,4 @@
-// Ported from legacy/src/js/index/core/loop.js
+// Ported from archive/legacy/src/js/index/core/loop.js
 // The #time text + internet-warning DOM move to React overlays; this drives the
 // map flash (cross/box), the internet-error flag, and periodic NTP sync (Rust).
 import { LAST_DATA_TIMEOUT_ERROR } from "@/lib/constants";

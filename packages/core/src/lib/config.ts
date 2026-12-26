@@ -1,6 +1,6 @@
 /**
  * Config client — talks to the Rust YAML config store (config.rs).
- * Replaces legacy/src/js/core/config.js (electron-store/YAML + IPC).
+ * Replaces archive/legacy/src/js/core/config.js (electron-store/YAML + IPC).
  */
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";

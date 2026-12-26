@@ -20,8 +20,8 @@
  * must not wait for a download. The clips are the desktop's own mp3s, which
  * the web build serves from packages/core/static.
  */
-import { http } from "./http";
-import { createLogger } from "./logger";
+import { http } from "@/lib/http";
+import { createLogger } from "@/lib/logger";
 
 const log = createLogger("audio");
 

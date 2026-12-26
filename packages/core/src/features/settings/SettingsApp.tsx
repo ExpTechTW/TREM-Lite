@@ -10,11 +10,11 @@ import { BellRing, ChevronDown, Copy, Download, FolderOpen, Info, Minus, Play, S
 import { region, regionReady } from "@/domain/region";
 import { search_loc_name } from "@/domain/utils";
 import { STATION_CACHE_KEY } from "@/features/data/resource";
-import { preview } from "@/lib/audioClient";
+import { preview } from "@/features/alert/audio";
 import { loadConfig, onConfigUpdated, resetConfig, writeConfig } from "@/lib/config";
 import { AUDIO } from "@/lib/constants";
 import { inTauri } from "@/lib/env";
-import { exportLogs } from "@/lib/logStore";
+import { exportLogs } from "@/lib/logger/logStore";
 import type { IdleMap, Station, TremConfig } from "@/lib/types";
 import { versionLabel } from "@/lib/version";
 

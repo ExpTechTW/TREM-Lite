@@ -1,6 +1,6 @@
 /** Typed accessor for the Taiwan region lookup table (from region.bin). */
 import regionBinUrl from "@/data/region.bin?url";
-import { decodeRegion } from "@/lib/bindata";
+import { decodeRegion } from "@/data/bindata";
 import { http } from "@/lib/http";
 
 export interface RegionInfo {

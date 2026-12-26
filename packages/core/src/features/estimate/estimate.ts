@@ -1,4 +1,4 @@
-// Ported from legacy/src/js/index/core/estimate.js
+// Ported from archive/legacy/src/js/index/core/estimate.js
 
 import { INTENSITY_LIST } from "@/lib/constants";
 import { inTauri } from "@/lib/env";
@@ -8,7 +8,7 @@ import type { Ans, EewData } from "@/lib/types";
 import { variable } from "@/lib/variable";
 import { eewAreaIntensity, prepareIntensityModel, type EewArea } from "@/domain/eewMath";
 import { search_loc_name, townColors } from "@/domain/utils";
-import { paintTowns } from "@/lib/mapSource";
+import { paintTowns } from "@/features/map/mapSource";
 
 /** Predicted level for one town after merging the eq's reported area. */
 interface MergedTown {

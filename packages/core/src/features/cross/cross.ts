@@ -1,10 +1,10 @@
-// Ported from legacy/src/js/index/core/cross.js
+// Ported from archive/legacy/src/js/index/core/cross.js
 import { type ExpressionSpecification } from "maplibre-gl";
 
 import { waveSource } from "@/features/eew/waves";
 import { COLOR } from "@/lib/constants";
 import { events } from "@/lib/events";
-import { setFeatures } from "@/lib/mapSource";
+import { setFeatures } from "@/features/map/mapSource";
 import { variable } from "@/lib/variable";
 
 interface CrossFeature {

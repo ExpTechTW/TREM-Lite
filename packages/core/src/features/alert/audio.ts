@@ -1,18 +1,18 @@
 /**
  * Audio wiring — subscribes to domain events and forwards them to the Rust
  * audio engine (see src-tauri/src/audio.rs). Ported from the routing logic of
- * legacy/src/js/index/core/audio.js. On desktop all playback happens in Rust,
+ * archive/legacy/src/js/index/core/audio.js. On desktop all playback happens in Rust,
  * with the queue/priority/volume rules; on the web, webAudio.ts plays the same
- * clips by the same rules. Speech is handled separately by speechClient so
+ * clips by the same rules. Speech is handled separately by speech.ts so
  * effects and speech keep independent queues.
  */
 import { invoke } from "@tauri-apps/api/core";
 
-import { AUDIO } from "./constants";
-import { getConfig } from "./config";
-import { events } from "./events";
-import { inTauri } from "./env";
-import { createLogger } from "./logger";
+import { AUDIO } from "@/lib/constants";
+import { getConfig } from "@/lib/config";
+import { events } from "@/lib/events";
+import { inTauri } from "@/lib/env";
+import { createLogger } from "@/lib/logger";
 import { webAudio, type QueueName } from "./webAudio";
 
 const log = createLogger("audio");

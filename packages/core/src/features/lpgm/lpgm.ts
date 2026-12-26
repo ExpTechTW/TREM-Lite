@@ -1,4 +1,4 @@
-// Ported from legacy/src/js/index/core/lpgm.js
+// Ported from archive/legacy/src/js/index/core/lpgm.js
 import type {
   ExpressionSpecification,
   GeoJSONSource,
@@ -8,7 +8,7 @@ import { events } from "@/lib/events";
 import type { Ans, RtsData } from "@/lib/types";
 import { variable } from "@/lib/variable";
 import { townColors } from "@/domain/utils";
-import { paintTowns } from "@/lib/mapSource";
+import { paintTowns } from "@/features/map/mapSource";
 import { drawEewArea } from "@/features/estimate/estimate";
 import { focus, isAutoFocusLocked } from "@/features/focus/focus";
 

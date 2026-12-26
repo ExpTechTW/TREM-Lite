@@ -1,4 +1,4 @@
-// Ported from legacy/src/js/index/core/replay.js
+// Ported from archive/legacy/src/js/index/core/replay.js
 //
 // A report's replay. Entering and leaving go through the same switch as the
 // file replay (DataManager.switchMode), so either way every piece of state —

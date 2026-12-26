@@ -3,8 +3,8 @@ import { Volume2 } from "lucide-react";
 
 import icon from "../../../../apps/desktop/src-tauri/icons/128x128.png";
 import { createLogger } from "@/lib/logger";
-import { unlockSpeech } from "@/lib/speechClient";
-import { webAudio } from "@/lib/webAudio";
+import { unlockSpeech } from "@/features/alert/speech";
+import { webAudio } from "@/features/alert/webAudio";
 
 const REPO = "https://github.com/ExpTechTW/TREM-Lite";
 
@@ -12,7 +12,7 @@ const REPO = "https://github.com/ExpTechTW/TREM-Lite";
  * The web's welcome, shown at every load and closed only by its button. A
  * browser plays no sound and speaks nothing until the page has been clicked,
  * so without this an EEW's alarm would be silent; the button's click is what
- * unlocks both (webAudio, speechClient). There is no other way out: no close
+ * unlocks both (webAudio.ts, speech.ts). There is no other way out: no close
  * button, no backdrop click, no Esc.
  */
 const log = createLogger("app");

@@ -4,8 +4,8 @@ import {
   isEnabled as isAutostartEnabled,
 } from "@tauri-apps/plugin-autostart";
 
-import { getConfig } from "./config";
-import { inTauri } from "./env";
+import { getConfig } from "@/lib/config";
+import { inTauri } from "@/lib/env";
 
 let initialized = false;
 
