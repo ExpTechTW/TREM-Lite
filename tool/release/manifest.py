@@ -30,7 +30,7 @@ import urllib.request
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "ExpTechTW/TREM-Lite")
 
-# The friendly names scripts/rename-release-assets.mjs gives the assets:
+# The friendly names tool/release/rename-release-assets.mjs gives the assets:
 # TREM-Lite-<label>-<os>-<arch>.<ext>
 NAME = re.compile(
     r"^TREM-Lite-.+-(?P<os>mac|linux|win)-(?P<arch>x64|arm64|ia32)"

@@ -4,7 +4,7 @@
 //! distance the frontend also receives.
 //!
 //! It replaced the TREM-Lite formula (Katsumata PGA, and a PGV estimate once
-//! that reached 4.5) ported from legacy/src/js/index/utils/eewCalculator.js.
+//! that reached 4.5) ported from archive/legacy/src/js/index/utils/eewCalculator.js.
 
 use std::collections::HashMap;
 use std::f64::consts::PI;
@@ -14,8 +14,8 @@ use serde::Serialize;
 
 use crate::ml_intensity;
 
-// Shared compact binary produced by scripts/encode-data.mjs (also decoded by the
-// frontend, packages/core/src/lib/bindata.ts). Single source of truth — the old
+// Shared compact binary produced by tool/data/encode-data.mjs (also decoded by the
+// frontend, packages/core/src/data/bindata.ts). Single source of truth — the old
 // duplicated src-tauri/region.json is gone. Format per region.bin:
 //   varint version | varint numCities
 //   per city: varint nameLen + utf8 | varint numTowns

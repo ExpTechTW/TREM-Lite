@@ -31,7 +31,7 @@
 
 /* ---------------------------------------------------------------------------
    TREM domain palette — single source of truth, ported from
-   legacy/src/js/index/constant.js COLOR.*
+   archive/legacy/src/js/index/constant.js COLOR.*
    --------------------------------------------------------------------------- */
 :root {
   /* CWA intensity scale 0..9 (0,1,2,3,4,5-,5+,6-,6+,7) */
@@ -112,14 +112,14 @@
   font-style: normal;
   font-weight: 200 800;
   font-display: swap;
-  src: url("../../../../legacy/src/css/lang/zh-Hant/fonts/Manrope-subset.woff2") format("woff2");
+  src: url("../assets/fonts/Manrope-subset.woff2") format("woff2");
 }
 @font-face {
   font-family: "Noto Sans TC";
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url("../../../../legacy/src/css/lang/zh-Hant/fonts/NotoSansTC-subset.woff2") format("woff2");
+  src: url("../assets/fonts/NotoSansTC-subset.woff2") format("woff2");
 }
 
 @layer base {

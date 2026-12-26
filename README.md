@@ -91,15 +91,16 @@ git config core.hooksPath .githooks   # 啟用 commit 規則檢查
 | Lint | `bun run lint` |
 | 單元測試 | `bun run test` |
 | Rust 測試 | `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml` |
-| 重新產生 `.bin` 資料 | `bun scripts/encode-data.mjs` |
+| 重新產生 `.bin` 資料 | `bun tool/data/encode-data.mjs` |
 
 | 目錄 | 內容 |
 |---|---|
 | `packages/core` | 桌面版與網頁版共用的前端：React、MapLibre、地震資料處理 |
 | `apps/desktop` | Tauri 桌面版。Rust 負責音效、HTTP 代理與快取、自動更新、設定與視窗 |
 | `apps/web` | 網頁版（GitHub Pages） |
-| `tool/` | commit 規則檢查、版本號與發布說明的產生 |
-| `legacy/` | 舊版 Electron 原始碼，僅作為移植參照，不再修改 |
+| `tool/check`、`tool/release` | commit 規則檢查、版本號與發布說明的產生 |
+| `tool/data`、`tool/dev` | `.bin` 資料編碼、對著開發伺服器截圖與除錯的腳本 |
+| `archive/` | 不再使用的程式碼。`archive/legacy/` 是舊版 Electron 原始碼，僅作為移植參照，不再修改 |
 
 > [!NOTE]
 > TREM-Lite v4 已從 Electron 遷移到 **Bun + Tauri v2 + Vite + React**。所有 HTTP 請求都經過 Rust 代理，統一處理 ETag 與 gzip；音效改由 Rust（rodio）在原生程序播放。

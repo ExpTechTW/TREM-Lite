@@ -1,7 +1,7 @@
 // Loads the REAL app (index.html) in headless WebKit (same engine as Tauri's
 // WKWebView) against LIVE data via native fetch (endpoints send CORS *), then
 // captures the console timeline + a screenshot so we can see why dots/reports
-// don't render. Usage: node scripts/debug-live.mjs [seconds] [outfile]
+// don't render. Usage: node tool/dev/debug-live.mjs [seconds] [outfile]
 import { webkit } from "playwright";
 
 const secs = Number(process.argv[2] || 16);

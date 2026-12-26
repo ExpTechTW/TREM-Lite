@@ -9,7 +9,7 @@
 //! 用標準的 `log` 門面（`log::info!` 等），writer 自己寫：tauri-plugin-log 能滾轉，
 //! 但檔名是平的，做不出按日期分層的目錄。前端的日誌經 [`log_write`] 寫進同一個
 //! 檔案，target 是前端模組名（`sse`、`eew`…）；網頁版沒有檔案系統，同樣的格式與
-//! 規則改存 localStorage（packages/core/src/lib/logStore.ts）。
+//! 規則改存 localStorage（packages/core/src/lib/logger/logStore.ts）。
 //!
 //! 寫入的等級：本程式（Rust 模組與前端）到 DEBUG，相依套件到 INFO。
 

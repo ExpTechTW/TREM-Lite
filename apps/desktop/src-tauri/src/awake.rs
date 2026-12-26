@@ -9,7 +9,7 @@
 //!   idle.
 //!   <https://developer.apple.com/library/archive/documentation/Performance/Conceptual/power_efficiency_guidelines_osx/PrioritizeWorkAtTheAppLevel.html>
 //!   The web views are WebKit's to schedule: `backgroundThrottling` in
-//!   tauri.conf.json (main) and lib/windows.ts (PiP), from macOS 14.
+//!   tauri.conf.json (main) and features/window/windows.ts (PiP), from macOS 14.
 //! * Windows — a process that sets no Quality of Service gets one the system
 //!   infers, and EcoQoS runs it at a lower clock or on efficiency cores.
 //!   <https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-setprocessinformation>

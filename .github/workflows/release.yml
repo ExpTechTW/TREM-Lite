@@ -342,7 +342,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           TAG: ${{ needs.version.outputs.tag }}
-        run: bun scripts/rename-release-assets.mjs
+        run: bun tool/release/rename-release-assets.mjs
 
       - name: Write the updater manifest
         env:

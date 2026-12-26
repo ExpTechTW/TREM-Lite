@@ -1,5 +1,5 @@
 // Headless WebKit screenshot of a page (matches Tauri's WKWebView engine).
-// Usage: node scripts/shoot.mjs [url] [outfile]
+// Usage: node tool/dev/shoot.mjs [url] [outfile]
 import { webkit } from "playwright";
 
 const url = process.argv[2] || "http://localhost:1420/preview.html";

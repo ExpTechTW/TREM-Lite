@@ -4,9 +4,9 @@
 // invalidates them. latest.json is written afterwards, from the final names, by
 // tool/release/manifest.py.
 //
-// CI usage (release.yml):  bun scripts/rename-release-assets.mjs
+// CI usage (release.yml):  bun tool/release/rename-release-assets.mjs
 //   env: GH_TOKEN, GITHUB_REPOSITORY (owner/repo), TAG (e.g. v26.2 or 26w39a)
-// Self-test (no network):  bun scripts/rename-release-assets.mjs --selftest
+// Self-test (no network):  bun tool/release/rename-release-assets.mjs --selftest
 
 /** Normalize any arch spelling to the user-facing set. Order matters. */
 function normArch(s) {

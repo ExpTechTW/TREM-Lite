@@ -156,9 +156,9 @@ jobs:
       # region-code fix shipped in two snapshots without taking effect.
       - name: Encoded data is up to date
         run: |
-          bun scripts/encode-data.mjs
+          bun tool/data/encode-data.mjs
           git diff --exit-code -- 'packages/core/src/data/*.bin' || {
-            echo "::error::a .bin is stale — run: bun scripts/encode-data.mjs, and commit the result"
+            echo "::error::a .bin is stale — run: bun tool/data/encode-data.mjs, and commit the result"
             exit 1
           }
 

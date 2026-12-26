@@ -1,6 +1,6 @@
 // Encodes packages/core/src/data/*.json into compact, LOSSLESS binary (.bin)
-// consumed by packages/core/src/lib/bindata.ts (JS) and, for region, by
-// apps/desktop/src-tauri/src/math.rs (Rust). Run: bun scripts/encode-data.mjs
+// consumed by packages/core/src/data/bindata.ts (JS) and, for region, by
+// apps/desktop/src-tauri/src/math.rs (Rust). Run: bun tool/data/encode-data.mjs
 //
 // Formats (all little-endian; "varint" = unsigned LEB128):
 //   time.bin   : version | scale(1000) | numDepths
@@ -16,7 +16,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const DATA = resolve(import.meta.dir, "../packages/core/src/data");
+const DATA = resolve(import.meta.dir, "../../packages/core/src/data");
 
 function pushVarint(arr, n) {
   if (n < 0 || !Number.isInteger(n)) throw new Error(`varint needs a non-negative int, got ${n}`);
