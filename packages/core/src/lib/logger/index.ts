@@ -4,7 +4,7 @@
  * 格式、歸檔與壓縮照 trem-monitor：每行 `[HH:MM:SS.mmm][LEVEL][模組]: 訊息`，每
  * 小時一份，過了的小時壓成 gzip，保留 7 天。
  *
- *   desktop  送到 Rust（src-tauri/src/logging.rs），和 Rust 自己的日誌寫進同一個
+ *   desktop  送到 Rust（src-tauri/src/logging），和 Rust 自己的日誌寫進同一個
  *            {app_data_dir}/logs/YYYY/MM/DD/HH.log
  *   web      存在 localStorage（logStore.ts），同樣的格式與規則
  *
