@@ -192,7 +192,7 @@ export function initSpeech(): void {
   };
   events.on("IntensityRelease", ({ data }) => announceIntensity(data));
   events.on("IntensityUpdate", ({ data }) => announceIntensity(data));
-  // An update stays on the map until its announcement ends (see report.ts),
+  // An update stays on the map until its announcement ends (see shownReport.ts),
   // so the end is always reported: when spoken, when cut off, or — with speech
   // off — after as long as reading it would take.
   events.on("ReportRelease", ({ data, update }) => {

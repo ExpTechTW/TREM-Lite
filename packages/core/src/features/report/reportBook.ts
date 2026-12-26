@@ -3,7 +3,7 @@
  * sources: the HTTP list (`GET /api/v2/eq/report?limit=N`, at start and after
  * every stream reconnect) and the live stream's eq.report.v1 messages in
  * between. Nothing here touches the network, the map or the clock, so it can
- * be tested alone; report.ts does those.
+ * be tested alone; reportList.ts does those.
  *
  * The list stays what the HTTP list is — newest first, at most `limit` rows,
  * only reports felt somewhere (`int` ≥ `minInt`, the list's own default

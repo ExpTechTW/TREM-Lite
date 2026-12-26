@@ -8,9 +8,9 @@
  *   eq.eew.v1          the agencies' EEWs in force, a JSON array that replaces
  *                      the last one; the app shows CWA's (EEW_AUTHOR). It used
  *                      to be a second connection, api/v2/eq/eew?sse=1.
- *   eq.report.v1       earthquake reports as they are issued (report.ts merges
- *                      them into the list). Not replayed on connect: report.ts
- *                      fetches the list again each time a connection comes up.
+ *   eq.report.v1       earthquake reports as they are issued (reportList.ts
+ *                      merges them into the list). Not replayed on connect: the
+ *                      list is fetched again each time a connection comes up.
  *   trem.rts.v1        station frames, JSON (rtsV1.ts)
  *
  * All public, so no token. The server also carries trem.eew.v1, TREM's own

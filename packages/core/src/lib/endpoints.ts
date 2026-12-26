@@ -20,7 +20,7 @@ export const HOST = {
 
 /**
  * The one server contacted by its own name, for the data of the older station
- * network, which nothing else has: api-2 and the lb/core nodes answer its
- * station list with 404 and the lpgm archive with 401.
+ * network, which nothing else has: api-2 and the lb/core nodes answer 404 for
+ * its station list, the core nodes 401 for the lpgm archive.
  */
 export const API_1 = "api-1.exptech.dev";

@@ -107,7 +107,7 @@ function startStream(): LiveStream {
       }),
       onEew: whileLive((list) => processEew(list as EewData[])),
       onIntensity: whileLive(processIntensity),
-      // Reports are report.ts's: it keeps the list, and fetches it again on
+      // Reports are reportList.ts's: it keeps the list, and fetches it again on
       // each connection to fill what the stream does not replay.
       onReport: whileLive((message) => events.emit("DataReport", message)),
       onConnect: whileLive(() => events.emit("DataStreamUp")),
