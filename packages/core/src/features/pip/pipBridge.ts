@@ -13,6 +13,9 @@ import type { EewDisplay, RtsTriggerDisplay } from "@/lib/variable.ui";
 import { ui } from "@/lib/variable.ui";
 import { ensurePipWindow } from "@/features/window/windows";
 
+/** How long the PiP window has to answer a message. */
+const PIP_REPLY_MS = 2500;
+
 let last = "";
 /** The PiP window was shown and not hidden since: only then is there anything to hide. */
 let shown = false;
@@ -20,8 +23,8 @@ let initialized = false;
 let pipReady = false;
 let publishRevision = 0;
 let lastRenderedRevision = 0;
-const readyWaiters = new Set<() => void>();
-const renderWaiters = new Map<number, () => void>();
+/** Checks waiting on the PiP window, run again at each of its messages. */
+const waiters = new Set<() => void>();
 
 type PipContent =
   | { noEew: true }
@@ -64,35 +67,21 @@ async function publish(force = false): Promise<PublishedPipState | null> {
   return { revision, noEew: payload.noEew, serialized };
 }
 
-function waitForReady(timeoutMs = 2500): Promise<void> {
-  if (pipReady) return Promise.resolve();
+/** Wait until `arrived`, which the PiP window's messages make true; reject when it takes too long. */
+function waitForPip(arrived: () => boolean, failure: string): Promise<void> {
+  if (arrived()) return Promise.resolve();
   return new Promise((resolve, reject) => {
-    const done = () => {
+    const check = () => {
+      if (!arrived()) return;
       clearTimeout(timeout);
-      readyWaiters.delete(done);
+      waiters.delete(check);
       resolve();
     };
     const timeout = window.setTimeout(() => {
-      readyWaiters.delete(done);
-      reject(new Error("PiP did not become ready"));
-    }, timeoutMs);
-    readyWaiters.add(done);
-  });
-}
-
-function waitForRendered(revision: number, timeoutMs = 2500): Promise<void> {
-  if (lastRenderedRevision >= revision) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const done = () => {
-      clearTimeout(timeout);
-      renderWaiters.delete(revision);
-      resolve();
-    };
-    const timeout = window.setTimeout(() => {
-      renderWaiters.delete(revision);
-      reject(new Error("PiP content was not rendered"));
-    }, timeoutMs);
-    renderWaiters.set(revision, done);
+      waiters.delete(check);
+      reject(new Error(failure));
+    }, PIP_REPLY_MS);
+    waiters.add(check);
   });
 }
 
@@ -102,14 +91,12 @@ export function hasPipContent(): boolean {
 }
 
 /** Show PiP only after the window controller has approved the timing. */
-export async function showPipForCurrentAlert(
-  canShow?: () => Promise<boolean>,
-): Promise<boolean> {
+export async function showPipForCurrentAlert(canShow: () => Promise<boolean>): Promise<boolean> {
   if (!inTauri || !hasPipContent() || !isPipEnabled()) return false;
   try {
     await ensurePipWindow();
     if (!pipReady) await emit("pip-sync-request");
-    await waitForReady();
+    await waitForPip(() => pipReady, "PiP did not become ready");
 
     // Content can rotate or end while the hidden window is becoming ready.
     // Republish until the acknowledged DOM matches the current source state.
@@ -119,19 +106,11 @@ export async function showPipForCurrentAlert(
     for (let attempt = 0; attempt < 3 && !rendered; attempt++) {
       const current = await publish(true);
       if (!current) break;
-      await waitForRendered(current.revision);
+      await waitForPip(() => lastRenderedRevision >= current.revision, "PiP content was not rendered");
       if (current.serialized === JSON.stringify(currentPayload())) rendered = current;
     }
-    if (!rendered || rendered.noEew) {
-      hidePip();
-      return false;
-    }
-    if (canShow && !(await canShow())) {
-      hidePip();
-      return false;
-    }
     // The toggle can flip while this handshake is in flight.
-    if (!isPipEnabled()) {
+    if (!rendered || rendered.noEew || !(await canShow()) || !isPipEnabled()) {
       hidePip();
       return false;
     }
@@ -168,14 +147,12 @@ export function initPipBridge(): void {
   void Promise.all([
     listen("pip-ready", () => {
       pipReady = true;
-      readyWaiters.forEach((resolve) => resolve());
+      waiters.forEach((check) => check());
       void publish(true);
     }),
     listen<{ revision: number }>("pip-rendered", (event) => {
       lastRenderedRevision = Math.max(lastRenderedRevision, event.payload.revision);
-      for (const [revision, resolve] of renderWaiters) {
-        if (revision <= lastRenderedRevision) resolve();
-      }
+      waiters.forEach((check) => check());
     }),
   ])
     .then(async () => {

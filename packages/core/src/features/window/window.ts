@@ -8,54 +8,52 @@ import { invoke } from "@tauri-apps/api/core";
 
 import { getConfig, onConfigUpdated } from "@/lib/config";
 import { inTauri } from "@/lib/env";
-import { events } from "@/lib/events";
+import { events, type TremEvents } from "@/lib/events";
 import { hasPipContent, hidePip, isPipEnabled, showPipForCurrentAlert } from "@/features/pip/pipBridge";
 
+/**
+ * Every event the main window can be brought forward for: the setting that
+ * allows it (null: always, as legacy did for tsunami), whether it is critical,
+ * and whether PiP may stand in while the window is hidden.
+ *
+ * Each also hides the settings window — whatever the four settings say, since
+ * what is on the map then matters more than the page on top of it. It reopens
+ * from the nav bar.
+ */
+const ATTENTION: [event: keyof TremEvents, setting: string | null, critical: boolean, pip: boolean][] = [
+  ["EewRelease", "show-window-eew", true, true],
+  ["EewAlert", "show-window-eew", true, true],
+  ["EewNewAreaAlert", "show-window-eew", true, true],
+  ["RtsPga2", "show-window-detect", true, false],
+  ["RtsPga1", "show-window-detect", false, false],
+  ["RtsShindo2", "show-window-detect", true, true],
+  ["RtsShindo1", "show-window-detect", false, true],
+  ["RtsShindo0", "show-window-detect", false, true],
+  ["ReportRelease", "show-window-report", false, false],
+  ["IntensityRelease", "show-window-rts-intensity", true, false],
+  ["LpgmRelease", "show-window-rts-intensity", true, false],
+  ["TsunamiRelease", null, true, true],
+];
+
 let initialized = false;
+let checkingVisibility = false;
 let mainUnavailable = false;
 
 /** Whether the main window is hidden or minimised, as last checked. */
 export function isMainHidden(): boolean {
   return mainUnavailable;
 }
-let checkingVisibility = false;
-
-function enabled(key: string): boolean {
-  return !!getConfig()["check-box"][key];
-}
-
-/**
- * Every event the main window can be brought forward for. Each also hides the
- * settings window — whatever the four settings say, since what is on the map
- * then matters more than the page on top of it. It reopens from the nav bar.
- */
-const MAIN_EVENTS = [
-  "EewRelease",
-  "EewAlert",
-  "EewNewAreaAlert",
-  "RtsPga2",
-  "RtsPga1",
-  "RtsShindo2",
-  "RtsShindo1",
-  "RtsShindo0",
-  "ReportRelease",
-  "IntensityRelease",
-  "LpgmRelease",
-  "TsunamiRelease",
-] as const;
 
 function hideSettings(): void {
   void invoke("window_hide", { label: "settings" }).catch(() => {});
 }
 
-function focusMain(critical = false): void {
-  if (!inTauri) return;
+function focusMain(critical: boolean): void {
   void invoke("window_request_attention", { critical }).catch(() => {});
   void invoke("window_focus").catch(() => {});
 }
 
 async function isMainUnavailable(): Promise<boolean> {
-  if (!inTauri) return false;
   const [visible, minimized] = await invoke<[boolean, boolean]>("window_state", { label: "main" });
   return !visible || minimized;
 }
@@ -67,7 +65,6 @@ async function isMainUnavailable(): Promise<boolean> {
  * off, showPipForCurrentAlert declines and this falls through to the main window.
  */
 function surfaceAlert(critical: boolean, pipEligible: boolean): void {
-  if (!inTauri) return;
   void (async () => {
     try {
       if (pipEligible && (await isMainUnavailable())) {
@@ -104,74 +101,36 @@ async function syncVisibilityTransition(): Promise<void> {
   }
 }
 
-/** Register every event listed by legacy WINDOW_FOCUS_EVENTS. */
+/** Bring the window forward for alerts, and follow whether it is hidden. Desktop only. */
 export function initWindowControl(): void {
   if (initialized) return;
   initialized = true;
+  if (!inTauri) return;
 
-  events.on("EewRelease", () => {
-    if (enabled("show-window-eew")) surfaceAlert(true, true);
-  });
-  events.on("EewAlert", () => {
-    if (enabled("show-window-eew")) surfaceAlert(true, true);
-  });
-  events.on("EewNewAreaAlert", () => {
-    if (enabled("show-window-eew")) surfaceAlert(true, true);
-  });
-
-  events.on("RtsPga2", () => {
-    if (enabled("show-window-detect")) surfaceAlert(true, false);
-  });
-  events.on("RtsPga1", () => {
-    if (enabled("show-window-detect")) surfaceAlert(false, false);
-  });
-  events.on("RtsShindo2", () => {
-    if (enabled("show-window-detect")) surfaceAlert(true, true);
-  });
-  events.on("RtsShindo1", () => {
-    if (enabled("show-window-detect")) surfaceAlert(false, true);
-  });
-  events.on("RtsShindo0", () => {
-    if (enabled("show-window-detect")) surfaceAlert(false, true);
-  });
-
-  events.on("ReportRelease", () => {
-    if (enabled("show-window-report")) surfaceAlert(false, false);
-  });
-  events.on("IntensityRelease", () => {
-    if (enabled("show-window-rts-intensity")) surfaceAlert(true, false);
-  });
-  events.on("LpgmRelease", () => {
-    if (enabled("show-window-rts-intensity")) surfaceAlert(true, false);
-  });
-
-  // Legacy always surfaced tsunami alerts, independent of the four toggles.
-  events.on("TsunamiRelease", () => surfaceAlert(true, true));
-
-  if (inTauri) for (const name of MAIN_EVENTS) events.on(name, hideSettings);
-
-  if (inTauri) {
-    void isMainUnavailable()
-      .then((unavailable) => {
-        mainUnavailable = unavailable;
-        // Started to the tray (`--start`): the stream sleeps from the outset.
-        if (unavailable) events.emit("MainWindowHidden", true);
-      })
-      .catch(() => {});
-    window.setInterval(() => void syncVisibilityTransition(), 500);
-
-    // Read at show time. Off hides a window that is already up; on again
-    // restores one when the main window is still hidden and an alert remains.
-    let pipOn = isPipEnabled();
-    void onConfigUpdated(() => {
-      const next = isPipEnabled();
-      if (next === pipOn) return;
-      pipOn = next;
-      if (!next) {
-        hidePip();
-        return;
-      }
-      if (mainUnavailable && hasPipContent()) void showPipForCurrentAlert(isMainUnavailable);
+  for (const [event, setting, critical, pip] of ATTENTION) {
+    events.on(event, () => {
+      if (!setting || getConfig()["check-box"][setting]) surfaceAlert(critical, pip);
     });
+    events.on(event, hideSettings);
   }
+
+  void isMainUnavailable()
+    .then((unavailable) => {
+      mainUnavailable = unavailable;
+      // Started to the tray (`--start`): the stream sleeps from the outset.
+      if (unavailable) events.emit("MainWindowHidden", true);
+    })
+    .catch(() => {});
+  window.setInterval(() => void syncVisibilityTransition(), 500);
+
+  // Read at show time. Off hides a window that is already up; on again
+  // restores one when the main window is still hidden and an alert remains.
+  let pipOn = isPipEnabled();
+  void onConfigUpdated(() => {
+    const next = isPipEnabled();
+    if (next === pipOn) return;
+    pipOn = next;
+    if (!next) hidePip();
+    else if (mainUnavailable && hasPipContent()) void showPipForCurrentAlert(isMainUnavailable);
+  });
 }
