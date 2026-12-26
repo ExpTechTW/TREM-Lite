@@ -1,127 +1,25 @@
-//! The single outbound HTTP path for the app.
-//!
-//! Every buffered request the frontend makes lands here (see
-//! `packages/core/src/lib/http`). Nothing in the renderer is allowed to call
-//! `fetch` directly, so this is the one place that owns:
-//!
-//! * **gzip** — reqwest is built with `.gzip(true)`, which adds
-//!   `Accept-Encoding: gzip` to every request and transparently decodes the
-//!   response. Bodies are then re-compressed at maximum level for storage.
-//! * **ETag revalidation** — a stored validator is replayed as `If-None-Match`
-//!   / `If-Modified-Since`; a 304 costs one set of headers instead of a body.
-//! * **Freshness** — while a stored copy is younger than the server's
-//!   `max-age`, or the caller's `max_age_ms` for content it knows does not
-//!   change, it is served without asking the server at all.
-//! * **LRU persistence** — see [`super::cache`].
-//! * **Stale-on-error** — if the network fails outright but we hold a cached
-//!   body, the app gets the stale copy rather than nothing.
-//! * **Regional routing** — a DNS-balanced ExpTech name is sent to its pool's
-//!   healthy regional node instead (see [`super::endpoints`]).
-//! * **Retries** — no answer, a 5xx or a 429 is tried again, up to
-//!   [`MAX_ATTEMPTS`] times within the caller's timeout: at once on another
-//!   healthy node when there is one, else after an exponential backoff.
-//! * **Rate limits** — a 429 or 503 with `Retry-After` cools its host down for
-//!   that long: meanwhile a stored copy is served as it is, and a request
-//!   without one waits the cooldown out if its timeout allows. At most
-//!   [`HOST_CONCURRENCY`] requests go to one host at a time, which smooths a
-//!   burst of map tiles into a steady stream.
-//! * **Single flight** — identical cacheable requests in flight at once share
-//!   one exchange.
-//!
-//! The frontend therefore neither retries nor backs off: it asks once and gets
-//! an answer, a stored one, or an error that means it.
-//!
-//! Long-lived responses (SSE) deliberately do *not* come through here; they
-//! stay on `tauri-plugin-http`'s streaming `fetch`, since a cache has nothing
-//! to offer an infinite stream. The frontend routes those through the same
-//! abstraction layer via its `stream()` entry point, which asks
-//! [`http_resolve`] for the node and tells [`http_report`] how it went.
+//! The proxy itself: one request from the cache or the network to its answer.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use serde::Deserialize;
-use tauri::{Manager, State};
-use tauri_plugin_http::reqwest;
-use tokio::sync::{OnceCell, Semaphore};
+use tauri::Manager;
+use tauri_plugin_http::reqwest::{self, Method, Response, StatusCode, Url};
+use tokio::sync::OnceCell;
 
+use super::answer::Fetched;
 use super::cache::{gunzip, now_ms, CacheEntry, HttpCache, StoredResponse};
-use super::endpoints::{Endpoints, Target};
-use crate::logging::{fmt_bytes, fmt_dur};
-
-/// Hosts the proxy is willing to talk to. This command bypasses the
-/// `http:default` scope in `capabilities/default.json`, so the allowlist is
-/// restated here — and kept to what the app actually requests through it: the
-/// ExpTech APIs and map tiles, and the map glyph CDN. (A CWA report page is
-/// opened in the browser and the contributors image is an `<img>`; neither
-/// comes through here.)
-const ALLOWED_HOSTS: &[&str] = &["*.exptech.dev", "*.exptech.com.tw", "cdn.jsdelivr.net"];
-
-/// Response headers worth carrying back to the renderer / storing. Keeping the
-/// set small stops per-connection noise (`set-cookie`, `date`, `server`, …)
-/// from bloating every cache row.
-///
-/// Content-Encoding/Length are left out on purpose: they describe the wire
-/// form reqwest already undid, and passing them on would make the renderer
-/// think the bytes are compressed.
-const KEPT_HEADERS: &[&str] = &[
-    "content-type",
-    "etag",
-    "last-modified",
-    "cache-control",
-    "age",
-];
+use super::endpoints::{at, Endpoints, Target};
+use super::freshness::{fresh, kept_headers};
+use super::retry::{asked_to_wait, backoff, failed, Hosts, MAX_ATTEMPTS};
+use super::{lock, ProxyRequest};
+use crate::logging::fmt_dur;
 
 const DEFAULT_TIMEOUT_MS: u64 = 10_000;
 
-/// Tries per request, the first included.
-const MAX_ATTEMPTS: u32 = 3;
-/// The first backoff; each retry on the same node waits twice the last.
-const BACKOFF_BASE: Duration = Duration::from_millis(300);
-/// A `Retry-After` longer than this is capped: the app polls on its own.
-const MAX_COOLDOWN: Duration = Duration::from_secs(60);
-/// Requests in flight to one host at a time.
-const HOST_CONCURRENCY: usize = 8;
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ProxyRequest {
-    url: String,
-    #[serde(default)]
-    method: Option<String>,
-    #[serde(default)]
-    headers: HashMap<String, String>,
-    #[serde(default)]
-    timeout_ms: Option<u64>,
-    /// Participate in the SQLite ETag/LRU store. Defaults to true; the 1 Hz
-    /// realtime pollers pass false so their never-repeating payloads don't
-    /// churn the budget.
-    #[serde(default)]
-    store: Option<bool>,
-    /// Serve a stored copy without asking the server while it is younger than
-    /// this — for content known not to change, whatever its headers say. The
-    /// map tiles are the case: sent `no-store`, with a Last-Modified that moves
-    /// forward every minute or so, they would otherwise download afresh on
-    /// every use.
-    #[serde(default)]
-    max_age_ms: Option<u64>,
-}
-
-/// Borrows from the [`Fetched`] it describes: every caller of a single flight
-/// serialises the same answer, and nothing needs copying to do so.
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ProxyMeta<'a> {
-    status: u16,
-    ok: bool,
-    url: &'a str,
-    headers: &'a HashMap<String, String>,
-    /// Body came from SQLite rather than the wire (304 replay, or stale-on-error).
-    from_cache: bool,
-    /// Served despite a failed/absent revalidation — the body may be out of date.
-    stale: bool,
-}
+/// One cacheable request in flight, and what it came to.
+type Flight = Arc<OnceCell<Result<Fetched, String>>>;
 
 pub struct ProxyState {
     client: reqwest::Client,
@@ -131,37 +29,14 @@ pub struct ProxyState {
     /// synchronous work that must not sit on a tokio worker: doing so once
     /// starved the executor badly enough to delay map-ready by 30 s.
     cache: Arc<HttpCache>,
-    endpoints: Arc<Endpoints>,
-    /// Hosts that asked to be left alone (429 / 503 + Retry-After), until when.
-    cooldown: Mutex<HashMap<String, Instant>>,
-    /// One gate per upstream host, HOST_CONCURRENCY wide.
-    gates: Mutex<HashMap<String, Arc<Semaphore>>>,
+    pub(super) endpoints: Arc<Endpoints>,
+    hosts: Hosts,
     /// Cacheable requests in flight, by cache key: callers of the same one share it.
     inflight: Mutex<HashMap<String, Flight>>,
 }
 
 impl ProxyState {
-    fn gate(&self, host: &str) -> Arc<Semaphore> {
-        let mut gates = lock(&self.gates);
-        // Looked up by `&str` first: the key is allocated once per host, not
-        // once per request.
-        if let Some(gate) = gates.get(host) {
-            return gate.clone();
-        }
-        let gate = Arc::new(Semaphore::new(HOST_CONCURRENCY));
-        gates.insert(host.to_string(), gate.clone());
-        gate
-    }
-
-    fn cooling(&self, host: &str) -> Option<Duration> {
-        let until = *lock(&self.cooldown).get(host)?;
-        until.checked_duration_since(Instant::now())
-    }
-
-    fn cool_down(&self, host: &str, wait: Duration) {
-        lock(&self.cooldown).insert(host.to_string(), Instant::now() + wait.min(MAX_COOLDOWN));
-    }
-
+    /// Opens the cache and starts probing the regional nodes.
     pub fn new(app: &tauri::AppHandle) -> Result<Self, String> {
         let dir = app
             .path()
@@ -176,636 +51,400 @@ impl ProxyState {
             .build()
             .map_err(|e| e.to_string())?;
 
-        let endpoints = Arc::new(Endpoints::new(client.clone()));
-        endpoints.start();
+        let state = Self::with(client, cache);
+        state.endpoints.start();
+        Ok(state)
+    }
 
-        Ok(Self {
+    fn with(client: reqwest::Client, cache: HttpCache) -> Self {
+        Self {
+            endpoints: Arc::new(Endpoints::new(client.clone())),
             client,
             cache: Arc::new(cache),
-            endpoints,
-            cooldown: Mutex::new(HashMap::new()),
-            gates: Mutex::new(HashMap::new()),
-            inflight: Mutex::new(HashMap::new()),
+            hosts: Hosts::default(),
+            inflight: Mutex::default(),
+        }
+    }
+
+    /// A checked request: the in-flight table, then [`Exchange::run`].
+    /// `method` is the request's, upper-cased; `host` is `url`'s, lower-cased.
+    pub(super) async fn request(
+        &self,
+        req: &ProxyRequest,
+        method: &str,
+        url: &Url,
+        host: &str,
+    ) -> Result<Fetched, String> {
+        // Only idempotent, body-less methods are ever cacheable.
+        let store = req.store.unwrap_or(true) && (method == "GET" || method == "HEAD");
+        let key = format!("{method} {}", req.url);
+        let timeout = Duration::from_millis(req.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS));
+        // The timeout runs from the moment the exchange starts.
+        let exchange = || Exchange {
+            state: self,
+            req,
+            method,
+            url,
+            host,
+            key: &key,
+            store,
+            deadline: Instant::now() + timeout,
+        };
+
+        if !store {
+            return exchange().run().await;
+        }
+        // A cacheable request joins one already in flight, or becomes it.
+        let cell = lock(&self.inflight).entry(key.clone()).or_default().clone();
+        cell.get_or_init(|| exchange().run()).await;
+        {
+            let mut inflight = lock(&self.inflight);
+            if inflight.get(&key).is_some_and(|c| Arc::ptr_eq(c, &cell)) {
+                inflight.remove(&key);
+            }
+        }
+        // The last caller out takes the answer as it is; any other gets a copy.
+        // Most requests are their flight's only caller, so most copy nothing.
+        match Arc::try_unwrap(cell) {
+            Ok(cell) => cell.into_inner(),
+            Err(cell) => cell.get().cloned(),
+        }
+        .expect("get_or_init has set the cell")
+    }
+}
+
+/// One request on its way to an answer, and what every step of it needs.
+struct Exchange<'a> {
+    state: &'a ProxyState,
+    req: &'a ProxyRequest,
+    method: &'a str,
+    /// As the caller wrote it. A regional node may answer in its host's place.
+    url: &'a Url,
+    host: &'a str,
+    /// The cache key: the caller's URL, so both nodes of a pool share one
+    /// entry. Their validators differ, which costs a full answer — never a
+    /// wrong one — the first time the other node serves it.
+    key: &'a str,
+    /// Whether the cache takes part.
+    store: bool,
+    deadline: Instant,
+}
+
+impl Exchange<'_> {
+    /// From the cache or the network, retried as the top of [`super`] says.
+    async fn run(self) -> Result<Fetched, String> {
+        let url = &self.req.url;
+        // The stored validator, read before touching the network.
+        let mut cached = self.stored().await;
+
+        // Still fresh: no request at all.
+        if cached
+            .as_ref()
+            .is_some_and(|entry| fresh(entry, self.req.max_age_ms, now_ms()))
+        {
+            let via = "本機副本，仍新鮮，沒發請求";
+            if let Some(f) = self.replay(&mut cached, url, false, via).await {
+                return Ok(f);
+            }
+        }
+
+        // A host cooling down: its stored copy, or a wait the timeout allows.
+        if let Some(wait) = self.state.hosts.cooling(self.host) {
+            let via = "過期副本，上游要求暫停中";
+            if let Some(f) = self.replay(&mut cached, url, true, via).await {
+                return Ok(f);
+            }
+            self.wait_out(wait).await?;
+        }
+
+        let method =
+            Method::from_bytes(self.method.as_bytes()).map_err(|e| format!("bad method: {e}"))?;
+        let (result, target) = self.ask(&method, cached.as_ref()).await;
+
+        // No usable answer — none at all, or a 5xx / 429 the retries did not get
+        // past: a stale body beats no body. The failed answer is passed on only
+        // when there is nothing stored.
+        if failed(&result) {
+            let via = "過期副本，上游沒有可用的回應";
+            if let Some(f) = self.replay(&mut cached, url, true, via).await {
+                return Ok(f);
+            }
+        }
+        let response = result?;
+        if response.status() == StatusCode::NOT_MODIFIED {
+            let url = response.url().to_string();
+            return self.not_modified(&method, &mut cached, &url, target).await;
+        }
+        self.read(response).await
+    }
+
+    fn time_left(&self) -> Duration {
+        self.deadline.saturating_duration_since(Instant::now())
+    }
+
+    /// Read the cache row on the blocking pool. Concurrent calls use separate
+    /// pooled connections, so tile bursts revalidate in parallel.
+    async fn stored(&self) -> Option<CacheEntry> {
+        if !self.store {
+            return None;
+        }
+        let cache = self.state.cache.clone();
+        let key = self.key.to_string();
+        tauri::async_runtime::spawn_blocking(move || cache.get(&key))
+            .await
+            .ok()
+            .flatten()
+    }
+
+    /// Serve the stored row, if there is one: bump its LRU position and
+    /// decompress it. None when the stored body does not decode — and that row
+    /// is dropped, so it cannot keep earning 304s. Either way it is taken out
+    /// of `cached`: its validators are not sent for a body that is gone.
+    ///
+    /// `touch` is a channel send that returns at once; only the gunzip needs the
+    /// blocking pool, and it runs in parallel with every other in-flight replay.
+    async fn replay(
+        &self,
+        cached: &mut Option<CacheEntry>,
+        url: &str,
+        stale: bool,
+        via: &'static str,
+    ) -> Option<Fetched> {
+        let CacheEntry {
+            status,
+            headers,
+            body_gz,
+            ..
+        } = cached.take()?;
+        self.state.cache.touch(self.key);
+        let decoded = tauri::async_runtime::spawn_blocking(move || gunzip(&body_gz))
+            .await
+            .ok()
+            .flatten();
+        let Some(body) = decoded else {
+            log::warn!("本機副本無法解壓，捨棄這筆快取：{}", self.key);
+            self.state.cache.forget(self.key);
+            return None;
+        };
+        Some(Fetched {
+            status,
+            url: url.to_string(),
+            headers,
+            body: Arc::new(body),
+            from_cache: true,
+            stale,
+            via,
         })
     }
-}
 
-fn host_allowed(host: &str) -> bool {
-    ALLOWED_HOSTS.iter().any(|pattern| {
-        match pattern.strip_prefix("*.") {
-            // `*.example.com` covers sub.example.com and example.com itself.
-            Some(suffix) => host
-                .strip_suffix(suffix)
-                .is_some_and(|rest| rest.is_empty() || rest.ends_with('.')),
-            None => host == *pattern,
-        }
-    })
-}
-
-/// `[u32 LE meta length][meta JSON][body bytes]`.
-///
-/// Tauri's IPC would turn a `Vec<u8>` field inside a JSON payload into an array
-/// of numbers, which is ruinous for tile-sized bodies. Returning a raw
-/// `ipc::Response` keeps the body as bytes, so the metadata rides in front of
-/// it in the same buffer.
-fn frame(meta: &ProxyMeta, body: &[u8]) -> tauri::ipc::Response {
-    let meta_json = serde_json::to_vec(meta).unwrap_or_else(|_| b"{}".to_vec());
-    let mut out = Vec::with_capacity(4 + meta_json.len() + body.len());
-    out.extend_from_slice(&(meta_json.len() as u32).to_le_bytes());
-    out.extend_from_slice(&meta_json);
-    out.extend_from_slice(body);
-    tauri::ipc::Response::new(out)
-}
-
-/// `url` sent to `target`'s host, or unchanged when there is no target.
-fn at(url: &reqwest::Url, target: Option<Target>) -> reqwest::Url {
-    let mut url = url.clone();
-    if let Some(target) = target {
-        // A host from the endpoint table always parses.
-        let _ = url.set_host(Some(target.host));
-    }
-    url
-}
-
-/// `max-age` from a stored Cache-Control, in ms. Zero without one, or when the
-/// server asks for every use to be checked (`no-cache`, `no-store`).
-fn server_max_age_ms(headers: &HashMap<String, String>) -> u64 {
-    let Some(cc) = headers.get("cache-control") else {
-        return 0;
-    };
-    let mut max_age: u64 = 0;
-    for directive in cc.split(',').map(|d| d.trim().to_ascii_lowercase()) {
-        if directive == "no-cache" || directive == "no-store" {
-            return 0;
-        }
-        if let Some(value) = directive.strip_prefix("max-age=") {
-            max_age = value.trim_matches('"').parse().unwrap_or(0);
-        }
-    }
-    max_age.saturating_mul(1000)
-}
-
-/// Whether `entry` may be served as it is: its age — upstream caches' `Age`
-/// when it was stored, plus the time since — within the longer of the
-/// caller's `max_age_ms` and the server's `max-age`. A row stored "in the
-/// future" (the clock went back) is not trusted to be fresh.
-fn fresh(entry: &CacheEntry, max_age_ms: Option<u64>, now: i64) -> bool {
-    let lifetime = max_age_ms
-        .unwrap_or(0)
-        .max(server_max_age_ms(&entry.headers));
-    let upstream = entry
-        .headers
-        .get("age")
-        .and_then(|a| a.trim().parse::<u64>().ok())
-        .unwrap_or(0);
-    let resident = u64::try_from(now - entry.stored_at).unwrap_or(u64::MAX);
-    upstream.saturating_mul(1000).saturating_add(resident) < lifetime
-}
-
-/// Read a cache row on the blocking pool. Concurrent calls use separate
-/// pooled connections, so tile bursts revalidate in parallel.
-async fn cache_get(cache: &Arc<HttpCache>, key: String) -> Option<CacheEntry> {
-    let cache = cache.clone();
-    tauri::async_runtime::spawn_blocking(move || cache.get(&key))
-        .await
-        .ok()
-        .flatten()
-}
-
-/// Serve a stored row: bump its LRU position and decompress it. None when the
-/// stored body does not decode — and that row is dropped, so it cannot keep
-/// earning 304s.
-///
-/// `touch` is a channel send that returns at once; only the gunzip needs the
-/// blocking pool, and it runs in parallel with every other in-flight replay.
-/// The row is consumed, so its body moves to the blocking pool uncopied.
-async fn replay(
-    cache: &HttpCache,
-    key: &str,
-    mut entry: CacheEntry,
-    url: String,
-    stale: bool,
-    via: &'static str,
-) -> Option<Fetched> {
-    cache.touch(key);
-    let body_gz = std::mem::take(&mut entry.body_gz);
-    let decoded = tauri::async_runtime::spawn_blocking(move || gunzip(&body_gz))
-        .await
-        .ok()
-        .flatten();
-    let Some(body) = decoded else {
-        log::warn!("本機副本無法解壓，捨棄這筆快取：{key}");
-        cache.forget(key);
-        return None;
-    };
-    Some(Fetched {
-        status: entry.status,
-        url,
-        headers: entry.headers,
-        body: Arc::new(body),
-        from_cache: true,
-        stale,
-        via,
-    })
-}
-
-/// Headers and body of a network response, stored when it is a cacheable 200.
-async fn read_network(
-    cache: &Arc<HttpCache>,
-    req: &ProxyRequest,
-    key: &str,
-    store: bool,
-    response: reqwest::Response,
-) -> Result<Fetched, String> {
-    let status = response.status().as_u16();
-    let final_url = response.url().to_string();
-    let mut headers: HashMap<String, String> = HashMap::new();
-    for name in KEPT_HEADERS {
-        if let Some(value) = response.headers().get(*name) {
-            if let Ok(text) = value.to_str() {
-                headers.insert((*name).to_string(), text.to_string());
-            }
-        }
-    }
-    let etag = headers.get("etag").cloned();
-    let last_modified = headers.get("last-modified").cloned();
-    // Into a Vec without a copy whenever reqwest's buffer is no longer shared;
-    // then one allocation for the renderer and the cache writer both.
-    let body = Arc::new(Vec::from(
-        response
-            .bytes()
-            .await
-            .map_err(|e| format!("body error: {e}"))?,
-    ));
-
-    if store && status == 200 {
-        cache_put_detached(
-            cache,
-            StoredResponse {
-                key: key.to_string(),
-                url: req.url.clone(),
-                status,
-                etag,
-                last_modified,
-                headers: headers.clone(),
-                body: Arc::clone(&body),
-            },
-        );
-    }
-
-    Ok(Fetched {
-        status,
-        url: final_url,
-        headers,
-        body,
-        from_cache: false,
-        stale: false,
-        via: "網路",
-    })
-}
-
-/// Compress and store without blocking the response.
-///
-/// Detached on purpose: the renderer already has the bytes, so making it wait
-/// for max-level deflate would put cache maintenance on the critical path of
-/// every tile. Compression happens here, on the blocking pool, so it spreads
-/// across cores; the writer thread then only does I/O.
-fn cache_put_detached(cache: &Arc<HttpCache>, res: StoredResponse) {
-    let cache = cache.clone();
-    tauri::async_runtime::spawn_blocking(move || cache.put(res.compress()));
-}
-
-/// Every critical section is a map lookup or insert; a panic in one cannot
-/// leave a map half-written in a way worth refusing to read.
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|e| e.into_inner())
-}
-
-/// One cacheable request in flight, and what it came to.
-type Flight = Arc<OnceCell<Result<Fetched, String>>>;
-
-/// A finished exchange, as every caller of a single flight receives it.
-#[derive(Clone)]
-struct Fetched {
-    status: u16,
-    url: String,
-    headers: HashMap<String, String>,
-    body: Arc<Vec<u8>>,
-    from_cache: bool,
-    stale: bool,
-    /// Where the answer came from, in the log's words.
-    via: &'static str,
-}
-
-impl Fetched {
-    fn response(&self) -> tauri::ipc::Response {
-        let meta = ProxyMeta {
-            status: self.status,
-            ok: (200..300).contains(&self.status),
-            url: &self.url,
-            headers: &self.headers,
-            from_cache: self.from_cache,
-            stale: self.stale,
-        };
-        frame(&meta, &self.body)
-    }
-}
-
-/// `Retry-After` in seconds (the HTTP-date form is not sent by ExpTech).
-fn retry_after(res: &reqwest::Response) -> Option<Duration> {
-    let secs = res
-        .headers()
-        .get("retry-after")?
-        .to_str()
-        .ok()?
-        .trim()
-        .parse::<u64>()
-        .ok()?;
-    Some(Duration::from_secs(secs))
-}
-
-/// A tenth of `d` either way, so clients that failed together do not retry together.
-fn jitter(d: Duration) -> Duration {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |t| t.subsec_nanos());
-    let spread = d.as_millis() as u64 / 5;
-    let offset = if spread == 0 {
-        0
-    } else {
-        u64::from(nanos) % spread
-    };
-    (d + Duration::from_millis(offset)).saturating_sub(Duration::from_millis(spread / 2))
-}
-
-#[tauri::command]
-pub async fn http_request(
-    state: State<'_, ProxyState>,
-    req: ProxyRequest,
-) -> Result<tauri::ipc::Response, String> {
-    let parsed = reqwest::Url::parse(&req.url).map_err(|e| format!("bad url: {e}"))?;
-    if parsed.scheme() != "https" {
-        return Err(format!("blocked scheme: {}", parsed.scheme()));
-    }
-    let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
-    if !host_allowed(&host) {
-        return Err(format!("host not allowed: {host}"));
-    }
-    let started = Instant::now();
-    let method = req.method.as_deref().unwrap_or("GET").to_ascii_uppercase();
-    let result = request(&state, &req, &method, parsed, host).await;
-    log_exchange(&method, &req.url, started.elapsed(), &result);
-    result.map(|f| f.response())
-}
-
-/// Map tiles, terrain and glyphs: hundreds a pan, so counted, not listed.
-fn is_map_asset(url: &str) -> bool {
-    url.contains("/api/v1/map/tiles/") || url.contains("/api/v1/map/terrain/") || url.contains("map-assets/")
-}
-
-const MAP_SUMMARY_EVERY: Duration = Duration::from_secs(60);
-
-struct MapStats {
-    n: u64,
-    cached: u64,
-    failed: u64,
-    bytes: u64,
-    since: Option<Instant>,
-}
-
-static MAP_STATS: Mutex<MapStats> = Mutex::new(MapStats {
-    n: 0,
-    cached: 0,
-    failed: 0,
-    bytes: 0,
-    since: None,
-});
-
-/// One line per API request; map assets add to the minute's count instead.
-fn log_exchange(method: &str, url: &str, took: Duration, result: &Result<Fetched, String>) {
-    if is_map_asset(url) {
-        let mut stats = lock(&MAP_STATS);
-        let since = *stats.since.get_or_insert_with(Instant::now);
-        stats.n += 1;
-        match result {
-            Ok(f) => {
-                stats.bytes += f.body.len() as u64;
-                stats.cached += u64::from(f.from_cache);
-                stats.failed += u64::from(!(200..300).contains(&f.status));
-            }
-            Err(_) => stats.failed += 1,
-        }
-        if since.elapsed() >= MAP_SUMMARY_EVERY {
-            log::debug!(
-                "地圖圖資 {} 內 {} 個（本機副本 {}，失敗 {}，{}）",
-                fmt_dur(since.elapsed()),
-                stats.n,
-                stats.cached,
-                stats.failed,
-                fmt_bytes(stats.bytes)
-            );
-            *stats = MapStats {
-                n: 0,
-                cached: 0,
-                failed: 0,
-                bytes: 0,
-                since: Some(Instant::now()),
-            };
-        }
-        return;
-    }
-    match result {
-        Ok(f) => {
-            let level = if f.stale || f.status >= 400 {
-                log::Level::Warn
-            } else {
-                log::Level::Debug
-            };
-            log::log!(
-                level,
-                "{method} {url} → {}（{}，{}，{}）",
-                f.status,
-                f.via,
-                fmt_dur(took),
-                fmt_bytes(f.body.len() as u64)
-            );
-        }
-        Err(e) => log::warn!("{method} {url} 失敗（{}）：{e}", fmt_dur(took)),
-    }
-}
-
-/// A checked request: the cache, the in-flight table, then [`fetch`].
-/// `method` is the request's, upper-cased.
-async fn request(
-    state: &ProxyState,
-    req: &ProxyRequest,
-    method: &str,
-    parsed: reqwest::Url,
-    host: String,
-) -> Result<Fetched, String> {
-    // Only idempotent, body-less methods are ever cacheable.
-    let store = req.store.unwrap_or(true) && (method == "GET" || method == "HEAD");
-    let key = format!("{method} {}", req.url);
-
-    if !store {
-        return fetch(state, req, parsed, &host, method, &key, false).await;
-    }
-    // A cacheable request joins one already in flight, or becomes it.
-    let cell = lock(&state.inflight)
-        .entry(key.clone())
-        .or_insert_with(|| Arc::new(OnceCell::new()))
-        .clone();
-    cell.get_or_init(|| fetch(state, req, parsed, &host, method, &key, true))
-        .await;
-    {
-        let mut inflight = lock(&state.inflight);
-        if inflight.get(&key).is_some_and(|c| Arc::ptr_eq(c, &cell)) {
-            inflight.remove(&key);
-        }
-    }
-    // The last caller out takes the answer as it is; any other gets a copy.
-    // Most requests are their flight's only caller, so most copy nothing.
-    match Arc::try_unwrap(cell) {
-        Ok(cell) => cell.into_inner(),
-        Err(cell) => cell.get().cloned(),
-    }
-    .expect("get_or_init has set the cell")
-}
-
-/// One request, from the cache or the network, retried as the top of this
-/// file says.
-async fn fetch(
-    state: &ProxyState,
-    req: &ProxyRequest,
-    parsed: reqwest::Url,
-    host: &str,
-    method: &str,
-    key: &str,
-    store: bool,
-) -> Result<Fetched, String> {
-    let deadline =
-        Instant::now() + Duration::from_millis(req.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS));
-
-    // The stored validator, read before touching the network.
-    let cached = if store {
-        cache_get(&state.cache, key.to_string()).await
-    } else {
-        None
-    };
-
-    // Still fresh: no request at all. A body that does not decode is dropped
-    // (see `replay`) and fetched below, rather than left in the table.
-    let mut cached = match cached {
-        Some(entry) if fresh(&entry, req.max_age_ms, now_ms()) => {
-            let via = "本機副本，仍新鮮，沒發請求";
-            if let Some(f) = replay(&state.cache, key, entry, req.url.clone(), false, via).await {
-                return Ok(f);
-            }
-            None
-        }
-        other => other,
-    };
-
-    // A host cooling down: its stored copy, or a wait the timeout allows. The
-    // row is copied. Should it not decode, `replay` drops it and its
-    // validators are not sent.
-    if let Some(wait) = state.cooling(host) {
-        if let Some(entry) = cached.clone() {
-            let via = "過期副本，上游要求暫停中";
-            if let Some(f) = replay(&state.cache, key, entry, req.url.clone(), true, via).await {
-                return Ok(f);
-            }
-            cached = None;
-        }
-        if Instant::now() + wait >= deadline {
+    /// Waits for the host's cooldown to end, unless the timeout ends first.
+    async fn wait_out(&self, cooldown: Duration) -> Result<(), String> {
+        if Instant::now() + cooldown >= self.deadline {
             return Err(format!(
-                "rate limited by {host} for {} s",
-                wait.as_secs().max(1)
+                "rate limited by {} for {} s",
+                self.host,
+                cooldown.as_secs().max(1)
             ));
         }
-        tokio::time::sleep(wait).await;
+        tokio::time::sleep(cooldown).await;
+        Ok(())
     }
 
-    let http_method =
-        reqwest::Method::from_bytes(method.as_bytes()).map_err(|e| format!("bad method: {e}"))?;
-    let send = |url: reqwest::Url, left: Duration, validators: Option<&CacheEntry>| {
-        let mut builder = state.client.request(http_method.clone(), url).timeout(left);
-        for (name, value) in &req.headers {
+    /// Asks upstream, up to [`MAX_ATTEMPTS`] times. The last answer or error,
+    /// and the node it came from.
+    async fn ask(
+        &self,
+        method: &Method,
+        validators: Option<&CacheEntry>,
+    ) -> (Result<Response, String>, Option<Target>) {
+        let mut target = self.state.endpoints.route(self.host);
+        let mut result = Err("no attempt".into());
+        for attempt in 1..=MAX_ATTEMPTS {
+            let left = self.time_left();
+            if left.is_zero() {
+                break;
+            }
+            // The host `at` puts in the URL.
+            let upstream = target.map_or(self.host, |t| t.host);
+            // Held to the end of the attempt, the backoff after it included.
+            let gate = self.state.hosts.gate(upstream);
+            let Ok(_permit) = tokio::time::timeout(left, gate.acquire_owned()).await else {
+                result = Err(format!("timed out waiting for {upstream}"));
+                break;
+            };
+            result = self.send(method, at(self.url, target), validators).await;
+            let cooldown = self.note(target, upstream, &result);
+            if !failed(&result) {
+                break;
+            }
+
+            let url = &self.req.url;
+            let why = match &result {
+                Ok(r) => format!("HTTP {}", r.status().as_u16()),
+                Err(e) => e.clone(),
+            };
+            if attempt == MAX_ATTEMPTS {
+                log::warn!("{upstream} 第 {attempt} 次仍然 {why}，放棄：{url}");
+                break;
+            }
+            // Next: another healthy node at once, else this one after a backoff.
+            if let Some(next) = target.and_then(|t| self.state.endpoints.alternative(t)) {
+                log::warn!(
+                    "{upstream} 第 {attempt} 次 {why}，改走 {}：{url}",
+                    next.host
+                );
+                target = Some(next);
+                continue;
+            }
+            let wait = cooldown.unwrap_or_else(|| backoff(attempt));
+            if Instant::now() + wait >= self.deadline {
+                log::warn!("{upstream} 第 {attempt} 次 {why}，剩下的時間不夠再試：{url}");
+                break;
+            }
+            log::warn!(
+                "{upstream} 第 {attempt} 次 {why}，{} 後重試：{url}",
+                fmt_dur(wait)
+            );
+            tokio::time::sleep(wait).await;
+        }
+        (result, target)
+    }
+
+    /// One request, within the time left.
+    async fn send(
+        &self,
+        method: &Method,
+        url: Url,
+        validators: Option<&CacheEntry>,
+    ) -> Result<Response, String> {
+        let mut request = self
+            .state
+            .client
+            .request(method.clone(), url)
+            .timeout(self.time_left());
+        for (name, value) in &self.req.headers {
             // Never let a caller hand-set Accept-Encoding: doing so switches
             // reqwest out of transparent decoding and we would store junk.
             if name.eq_ignore_ascii_case("accept-encoding") {
                 continue;
             }
-            builder = builder.header(name, value);
+            request = request.header(name, value);
         }
         if let Some(entry) = validators {
             if let Some(etag) = &entry.etag {
-                builder = builder.header("If-None-Match", etag);
+                request = request.header("If-None-Match", etag);
             }
             if let Some(lm) = &entry.last_modified {
-                builder = builder.header("If-Modified-Since", lm);
+                request = request.header("If-Modified-Since", lm);
             }
         }
-        builder.send()
-    };
-
-    // The cache key stays the balanced URL, so both nodes of a pool share one
-    // entry. Their validators differ, which costs a full answer — never a
-    // wrong one — the first time the other node serves it.
-    let mut target = state.endpoints.route(host);
-    let mut result: Result<reqwest::Response, String> = Err("no attempt".into());
-    for attempt in 1..=MAX_ATTEMPTS {
-        let left = deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            break;
-        }
-        let url = at(&parsed, target);
-        // The host `at` just put in the URL; `host` is the URL's own, lower-cased.
-        let upstream = target.map_or(host, |t| t.host);
-        let gate = state.gate(upstream);
-        let Ok(_permit) = tokio::time::timeout(left, gate.acquire_owned()).await else {
-            result = Err(format!("timed out waiting for {upstream}"));
-            break;
-        };
-        let left = deadline.saturating_duration_since(Instant::now());
-        let sent = send(url, left, cached.as_ref()).await;
-        let status = sent.as_ref().map(|r| r.status().as_u16()).ok();
-        let failed = status.is_none_or(|s| s >= 500 || s == 429);
-        if let Some(t) = target {
-            // A 429 is a working node asking to slow down, not a dead one.
-            state.endpoints.report(t, status == Some(429) || !failed);
-        }
-        let cooldown = sent
-            .as_ref()
-            .ok()
-            .filter(|_| matches!(status, Some(429 | 503)))
-            .and_then(retry_after);
-        if let Some(wait) = cooldown {
-            state.cool_down(upstream, wait);
-            log::warn!(
-                "{upstream} 回 HTTP {} 要求放慢：{} 內不再送請求",
-                status.unwrap_or_default(),
-                fmt_dur(wait)
-            );
-        }
-        result = sent.map_err(|e| {
+        request.send().await.map_err(|e| {
             if e.is_timeout() {
                 format!("timed out: {e}")
             } else {
                 format!("network error: {e}")
             }
-        });
-        let why = match (&result, status) {
-            (Err(e), _) => e.clone(),
-            (Ok(_), Some(s)) => format!("HTTP {s}"),
-            (Ok(_), None) => "沒有回應".to_string(),
-        };
-        if !failed || attempt == MAX_ATTEMPTS {
-            if failed {
-                log::warn!("{upstream} 第 {attempt} 次仍然 {why}，放棄：{}", req.url);
-            }
-            break;
-        }
-        // Next: another healthy node at once, else this one after a backoff.
-        match target.and_then(|t| state.endpoints.alternative(t)) {
-            Some(next) => {
-                let next_host = next.host;
-                log::warn!("{upstream} 第 {attempt} 次 {why}，改走 {next_host}：{}", req.url);
-                target = Some(next);
-            }
-            None => {
-                let backoff =
-                    cooldown.unwrap_or_else(|| jitter(BACKOFF_BASE * 2u32.pow(attempt - 1)));
-                if Instant::now() + backoff >= deadline {
-                    log::warn!("{upstream} 第 {attempt} 次 {why}，剩下的時間不夠再試：{}", req.url);
-                    break;
-                }
-                log::warn!(
-                    "{upstream} 第 {attempt} 次 {why}，{} 後重試：{}",
-                    fmt_dur(backoff),
-                    req.url
-                );
-                tokio::time::sleep(backoff).await;
-            }
-        }
+        })
     }
 
-    // No usable answer — none at all, or a 5xx / 429 the retries did not get
-    // past: a stale body beats no body. The failed answer is passed on only
-    // when there is nothing stored. Past this point the row is needed only
-    // for a 304, which an unusable answer is not, so it is handed over whole.
-    let usable = result.as_ref().is_ok_and(|r| {
-        let s = r.status().as_u16();
-        s < 500 && s != 429
-    });
-    if !usable {
-        if let Some(entry) = cached.take() {
-            let via = "過期副本，上游沒有可用的回應";
-            if let Some(f) = replay(&state.cache, key, entry, req.url.clone(), true, via).await {
-                return Ok(f);
-            }
+    /// Tells the pool how its node did, and starts the cooldown `upstream`
+    /// asks for, if it does.
+    fn note(
+        &self,
+        target: Option<Target>,
+        upstream: &str,
+        result: &Result<Response, String>,
+    ) -> Option<Duration> {
+        let response = result.as_ref().ok();
+        if let Some(target) = target {
+            // A 429 is a working node asking to slow down, not a dead one.
+            let works = response.is_some_and(|r| r.status().as_u16() < 500);
+            self.state.endpoints.report(target, works);
         }
+        let response = response?;
+        let wait = asked_to_wait(response)?;
+        self.state.hosts.cool_down(upstream, wait);
+        log::warn!(
+            "{upstream} 回 HTTP {} 要求放慢：{} 內不再送請求",
+            response.status().as_u16(),
+            fmt_dur(wait)
+        );
+        Some(wait)
     }
-    let response = result?;
 
-    let status = response.status().as_u16();
-    let final_url = response.url().to_string();
-
-    // 304: the stored body is still current. Its freshness starts over; bump
-    // its LRU position and replay it. A body that does not decode is dropped
-    // and fetched once with no validator — left in place, the same ETag would
-    // 304 forever. A second 304 is not asked again.
-    if status == 304 {
-        if let Some(entry) = cached.take() {
-            state.cache.validated(key);
+    /// 304: the stored body is still current. Its freshness starts over; bump
+    /// its LRU position and replay it. A body that does not decode is dropped
+    /// and fetched once with no validator — left in place, the same ETag would
+    /// 304 forever. A second 304 is not asked again.
+    async fn not_modified(
+        &self,
+        method: &Method,
+        cached: &mut Option<CacheEntry>,
+        url: &str,
+        target: Option<Target>,
+    ) -> Result<Fetched, String> {
+        if cached.is_some() {
+            self.state.cache.validated(self.key);
             let via = "304 沒變，用本機副本";
-            if let Some(f) = replay(&state.cache, key, entry, final_url, false, via).await {
+            if let Some(f) = self.replay(cached, url, false, via).await {
                 return Ok(f);
             }
-            let left = deadline.saturating_duration_since(Instant::now());
-            if !left.is_zero() {
-                let url = at(&parsed, target);
-                match send(url, left, None).await {
-                    Ok(again) if again.status().as_u16() != 304 => {
-                        return read_network(&state.cache, req, key, store, again).await;
-                    }
-                    Ok(_) => {}
-                    Err(e) => {
-                        return Err(if e.is_timeout() {
-                            format!("timed out: {e}")
-                        } else {
-                            format!("network error: {e}")
-                        });
-                    }
+            if !self.time_left().is_zero() {
+                let again = self.send(method, at(self.url, target), None).await?;
+                if again.status() != StatusCode::NOT_MODIFIED {
+                    return self.read(again).await;
                 }
             }
         }
-        return Err("304 without a usable cached body".into());
+        Err("304 without a usable cached body".into())
     }
 
-    read_network(&state.cache, req, key, store, response).await
-}
+    /// Headers and body of a network response, stored when it is a cacheable 200.
+    async fn read(&self, response: Response) -> Result<Fetched, String> {
+        let status = response.status().as_u16();
+        let url = response.url().to_string();
+        let headers = kept_headers(response.headers());
+        // Into a Vec without a copy whenever reqwest's buffer is no longer shared;
+        // then one allocation for the renderer and the cache writer both.
+        let body = Arc::new(Vec::from(
+            response
+                .bytes()
+                .await
+                .map_err(|e| format!("body error: {e}"))?,
+        ));
 
-/// The URL a stream should open: a balanced name swapped for its pool's
-/// active node, anything else unchanged. Streams stay on the plugin's `fetch`
-/// (see the top of this file), so they ask here rather than go through
-/// [`http_request`].
-#[tauri::command]
-pub fn http_resolve(state: State<'_, ProxyState>, url: String) -> Result<String, String> {
-    let parsed = reqwest::Url::parse(&url).map_err(|e| format!("bad url: {e}"))?;
-    let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
-    Ok(at(&parsed, state.endpoints.route(&host)).to_string())
-}
+        if self.store && status == 200 {
+            self.keep(StoredResponse {
+                key: self.key.to_string(),
+                url: self.req.url.clone(),
+                status,
+                etag: headers.get("etag").cloned(),
+                last_modified: headers.get("last-modified").cloned(),
+                headers: headers.clone(),
+                body: Arc::clone(&body),
+            });
+        }
 
-/// How a stream opened from [`http_resolve`]'s URL went, so a node that keeps
-/// refusing or dropping streams is failed over like one that fails requests.
-#[tauri::command]
-pub fn http_report(state: State<'_, ProxyState>, url: String, ok: bool) {
-    let host = reqwest::Url::parse(&url)
-        .ok()
-        .and_then(|u| u.host_str().map(str::to_ascii_lowercase));
-    if let Some(target) = host.and_then(|h| state.endpoints.node(&h)) {
-        state.endpoints.report(target, ok);
+        Ok(Fetched {
+            status,
+            url,
+            headers,
+            body,
+            from_cache: false,
+            stale: false,
+            via: "網路",
+        })
+    }
+
+    /// Compress and store without blocking the response.
+    ///
+    /// Detached on purpose: the renderer already has the bytes, so making it wait
+    /// for max-level deflate would put cache maintenance on the critical path of
+    /// every tile. Compression happens here, on the blocking pool, so it spreads
+    /// across cores; the writer thread then only does I/O.
+    fn keep(&self, res: StoredResponse) {
+        let cache = self.state.cache.clone();
+        tauri::async_runtime::spawn_blocking(move || cache.put(res.compress()));
     }
 }
 
@@ -852,15 +491,7 @@ mod tests {
             .no_proxy()
             .build()
             .unwrap();
-        let state = ProxyState {
-            endpoints: Arc::new(Endpoints::new(client.clone())),
-            client,
-            cache: Arc::new(cache),
-            cooldown: Mutex::new(HashMap::new()),
-            gates: Mutex::new(HashMap::new()),
-            inflight: Mutex::new(HashMap::new()),
-        };
-        (state, hits)
+        (ProxyState::with(client, cache), hits)
     }
 
     fn to(path: &str) -> ProxyRequest {
@@ -875,9 +506,9 @@ mod tests {
     }
 
     async fn send(state: &ProxyState, req: ProxyRequest) -> Result<Fetched, String> {
-        let parsed = reqwest::Url::parse(&req.url).unwrap();
-        let host = parsed.host_str().unwrap().to_string();
-        request(state, &req, "GET", parsed, host).await
+        let url = Url::parse(&req.url).unwrap();
+        let host = url.host_str().unwrap();
+        state.request(&req, "GET", &url, host).await
     }
 
     async fn get(state: &ProxyState, path: &str) -> Result<Fetched, String> {
@@ -986,7 +617,11 @@ mod tests {
     fn an_unstored_request_neither_reads_nor_writes_the_cache() {
         let (state, hits) = server("nostore", |_, req| {
             assert!(!req.to_ascii_lowercase().contains("if-none-match"));
-            http("200 OK", "etag: \"v1\"\r\ncache-control: max-age=600\r\n", "live")
+            http(
+                "200 OK",
+                "etag: \"v1\"\r\ncache-control: max-age=600\r\n",
+                "live",
+            )
         });
         tauri::async_runtime::block_on(async {
             for _ in 0..2 {
@@ -996,7 +631,10 @@ mod tests {
                 assert_eq!((got.body.as_slice(), got.from_cache), (&b"live"[..], false));
             }
             state.cache.drain();
-            assert!(state.cache.get("GET http://test.exptech.dev/live").is_none());
+            assert!(state
+                .cache
+                .get("GET http://test.exptech.dev/live")
+                .is_none());
         });
         assert_eq!(hits.load(Ordering::SeqCst), 2);
     }
@@ -1045,79 +683,6 @@ mod tests {
             }
         });
         assert_eq!(hits.load(Ordering::SeqCst), 1);
-    }
-
-    fn entry(headers: &[(&str, &str)], stored_at: i64) -> CacheEntry {
-        CacheEntry {
-            status: 200,
-            etag: None,
-            last_modified: None,
-            headers: headers
-                .iter()
-                .map(|(k, v)| (k.to_string(), v.to_string()))
-                .collect(),
-            body_gz: Vec::new(),
-            stored_at,
-        }
-    }
-
-    #[test]
-    fn a_stored_copy_is_fresh_for_the_longer_of_the_two_lifetimes() {
-        let now = 1_000_000_000;
-        let min = 60_000;
-        // The caller's hint alone: tiles sent no-store.
-        let tile = entry(&[("cache-control", "no-store")], now - 5 * min);
-        assert!(fresh(&tile, Some(10 * min as u64), now));
-        assert!(!fresh(&tile, Some(4 * min as u64), now));
-        assert!(!fresh(&tile, None, now));
-        // The server's max-age alone, less what upstream caches had used.
-        let glyph = entry(
-            &[("cache-control", "public, max-age=600"), ("age", "240")],
-            now - 5 * min,
-        );
-        assert!(fresh(&glyph, None, now)); // 240 s + 300 s < 600 s
-        let older = entry(
-            &[("cache-control", "public, max-age=600"), ("age", "240")],
-            now - 7 * min,
-        );
-        assert!(!fresh(&older, None, now)); // 240 s + 420 s ≥ 600 s
-    }
-
-    #[test]
-    fn nothing_without_a_lifetime_is_fresh() {
-        let now = 1_000_000_000;
-        for cc in ["no-cache, max-age=600", "max-age=600, no-store", ""] {
-            assert!(
-                !fresh(&entry(&[("cache-control", cc)], now - 1), None, now),
-                "{cc}"
-            );
-        }
-        assert!(!fresh(&entry(&[], now), None, now));
-        // A clock that went backwards does not make anything fresher.
-        assert!(!fresh(&entry(&[], now + 5_000), Some(1_000), now));
-    }
-
-    #[test]
-    fn only_listed_hosts_and_their_subdomains_are_allowed() {
-        assert!(host_allowed("exptech.dev"));
-        assert!(host_allowed("api.core-tnn1.exptech.dev"));
-        assert!(host_allowed("cdn.jsdelivr.net"));
-        assert!(!host_allowed("evilexptech.dev"));
-        assert!(!host_allowed("exptech.dev.example.com"));
-        assert!(!host_allowed("x.cdn.jsdelivr.net"));
-    }
-
-    #[test]
-    fn balanced_names_go_to_the_active_node_and_nothing_else_moves() {
-        let endpoints = Endpoints::new(reqwest::Client::new());
-        let url =
-            reqwest::Url::parse("https://api.core.exptech.dev/api/v2/eq/report?limit=150").unwrap();
-        assert_eq!(
-            at(&url, endpoints.route("api.core.exptech.dev")).as_str(),
-            "https://api.core-tnn1.exptech.dev/api/v2/eq/report?limit=150"
-        );
-        let other = reqwest::Url::parse("https://api-1.exptech.dev/api/v1/trem/station").unwrap();
-        assert_eq!(at(&other, endpoints.route("api-1.exptech.dev")), other);
     }
 
     async fn until_body(state: &ProxyState, key: &str, want: &[u8]) {
