@@ -4,12 +4,13 @@
  * measured intensity (intensity.ts) and long-period motion (features/lpgm);
  * one going up takes the other down.
  */
-import { townColors } from "@/domain/utils";
 import { drawEewArea } from "@/features/estimate/estimate";
 import { focus } from "@/features/focus/focus";
 import { byProperty, byZoom, point } from "@/features/map/layers";
-import { addFeatureSource, paintTowns, setFeatures } from "@/features/map/mapSource";
+import { addFeatureSource, setFeatures } from "@/features/map/mapSource";
+import { paintTowns } from "@/features/map/towns";
 import { resendRts } from "@/features/rts/resend";
+import { COLOR } from "@/lib/constants";
 import { events } from "@/lib/events";
 import type { Coord } from "@/lib/types";
 import { variable } from "@/lib/variable";
@@ -78,7 +79,7 @@ export function timedOverlay({ kind, showMs, icon, levels, fallback }: OverlayOp
     takeDown(kind === "lpgm" ? "intensity" : "lpgm");
     variable.cache[`show_${kind}`] = true;
     resendRts();
-    paintTowns(variable.map, townColors(towns, kind === "lpgm"));
+    paintTowns(variable.map, towns, kind === "lpgm" ? COLOR.LPGM : COLOR.INTENSITY);
     fadeStations(0.2);
     setMarkers(kind, marks);
 

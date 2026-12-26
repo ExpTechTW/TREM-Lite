@@ -8,7 +8,7 @@
  */
 import type { ExpressionSpecification, Map as MlMap } from "maplibre-gl";
 
-import { distance } from "@/domain/utils";
+import { distance } from "@/domain/distance";
 import { mouseDown } from "@/features/focus/focus";
 import { addFeatureSource, replaceFeatures } from "@/features/map/mapSource";
 import { COLOR } from "@/lib/constants";

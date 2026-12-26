@@ -3,8 +3,8 @@
  * Ported from archive/legacy/src/js/index/core/estimate.js.
  */
 import { eewAreaIntensity, prepareIntensityModel, type EewArea } from "@/domain/eewMath";
-import { search_loc_name, townColors } from "@/domain/utils";
-import { paintTowns } from "@/features/map/mapSource";
+import { placeName, townOf } from "@/domain/towns";
+import { paintTowns } from "@/features/map/towns";
 import { INTENSITY_LIST } from "@/lib/constants";
 import { inTauri } from "@/lib/env";
 import { events } from "@/lib/events";
@@ -38,8 +38,8 @@ function summary(area: EewArea["area"], max: number): string {
     .sort(([, a], [, b]) => b.level - a.level || a.dist - b.dist)
     .slice(0, 8)
     .map(([code, { level }]) => {
-      const place = search_loc_name(Number(code));
-      return `${place ? `${place.city}${place.town}` : code} ${name(level)}`;
+      const place = townOf(Number(code));
+      return `${place ? placeName(place) : code} ${name(level)}`;
     });
   return `${felt.length} 個鄉鎮有感，最大 ${name(max)}｜${top.join("、") || "無"}`;
 }
@@ -98,14 +98,14 @@ function colourTowns(): void {
     for (const code in area.towns) towns[code] = Math.max(towns[code] ?? 0, area.towns[code]);
   }
   warnCities(towns);
-  paintTowns(map, Object.keys(areas).length ? townColors(towns) : null);
+  paintTowns(map, towns);
 }
 
 /** Announce the cities with a town at WARN_LEVEL, when one of them is new. */
 function warnCities(towns: Record<string, number>): void {
   const cities = new Set<string>();
   for (const code in towns) {
-    const city = towns[code] >= WARN_LEVEL && search_loc_name(Number(code))?.city;
+    const city = towns[code] >= WARN_LEVEL && townOf(Number(code))?.city;
     if (city) cities.add(city);
   }
   if ([...cities].every((city) => warnedCities.has(city))) return;

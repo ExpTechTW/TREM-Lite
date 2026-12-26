@@ -9,7 +9,7 @@
 import type { Map as MlMap } from "maplibre-gl";
 
 import type { BoxFeature } from "@/data/bindata";
-import { distance } from "@/domain/utils";
+import { distance } from "@/domain/distance";
 import { addFeatureSource, setFeatures } from "@/features/map/mapSource";
 import { events } from "@/lib/events";
 import type { EewData, RtsData } from "@/lib/types";

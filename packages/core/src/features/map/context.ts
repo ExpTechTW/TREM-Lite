@@ -1,7 +1,7 @@
 /** Recovery from a lost WebGL context. */
 import type { Map as MlMap } from "maplibre-gl";
 
-import { repaintTowns } from "@/features/map/mapSource";
+import { repaintTowns } from "@/features/map/towns";
 import { createLogger } from "@/lib/logger";
 import { variable } from "@/lib/variable";
 

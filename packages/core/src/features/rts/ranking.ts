@@ -1,5 +1,5 @@
 /** The places a list of per-town levels names, strongest first. */
-import { search_loc_name } from "@/domain/utils";
+import { placeName, townOf } from "@/domain/towns";
 import type { RtsTriggerLocation } from "@/lib/variable.ui";
 
 import type { TownLevel } from "./townPeaks";
@@ -15,14 +15,14 @@ export function strongestBand(towns: TownLevel[]): TownLevel[] {
 export function rankPlaces(towns: TownLevel[], limit = 6): RtsTriggerLocation[] {
   if (towns.length <= limit) {
     return towns.map(({ code, i }) => {
-      const place = search_loc_name(code);
-      return { i, name: place ? `${place.city}${place.town}` : "" };
+      const place = townOf(code);
+      return { i, name: place ? placeName(place) : "" };
     });
   }
 
   const cities = new Map<string, number>();
   for (const { code, i } of towns) {
-    const city = search_loc_name(code)?.city;
+    const city = townOf(code)?.city;
     if (city !== undefined && i > (cities.get(city) ?? -Infinity)) cities.set(city, i);
   }
   return [...cities]

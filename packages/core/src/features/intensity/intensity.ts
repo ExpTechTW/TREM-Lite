@@ -2,8 +2,8 @@
  * Measured intensity: each town's level laid over the map when CWA's report
  * comes or changes. Ported from archive/legacy/src/js/index/core/intensity.js.
  */
-import { region } from "@/domain/region";
-import { convertIntensityToAreaFormat, search_loc_name } from "@/domain/utils";
+import { townLevels } from "@/domain/intensity";
+import { townOf } from "@/domain/towns";
 import { drawEewArea } from "@/features/estimate/estimate";
 import { LEVELS_9_TO_1 } from "@/features/map/layers";
 import { events } from "@/lib/events";
@@ -29,13 +29,11 @@ export function initIntensity(): void {
 
   const show = ({ data }: TremEvents["IntensityRelease"]): void => {
     if (!variable.map) return;
-    const towns = convertIntensityToAreaFormat(data.area);
+    const towns = townLevels(data.area);
     const marks = [];
     for (const [code, i] of Object.entries(towns)) {
-      const place = search_loc_name(Number(code));
-      if (!place) continue;
-      const { lon, lat } = region[place.city][place.town];
-      marks.push({ lon, lat, i });
+      const at = townOf(Number(code));
+      if (at) marks.push({ lon: at.lon, lat: at.lat, i });
     }
     showOverlay(marks, towns);
     setReported(data.id, data.max);

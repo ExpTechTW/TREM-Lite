@@ -5,7 +5,8 @@
  */
 import type { Map as MlMap } from "maplibre-gl";
 
-import { distance, intensity_float_to_int } from "@/domain/utils";
+import { distance } from "@/domain/distance";
+import { levelOf } from "@/domain/intensity";
 import { travelTimes, wavefront } from "@/features/eew/waves";
 import { point } from "@/features/map/layers";
 import { addFeatureSource, replaceFeatures, setFeatures } from "@/features/map/mapSource";
@@ -57,7 +58,7 @@ function eqLevels(rts: RtsData, eqs: RtsEq[]): number[] {
     const { alert, i } = rts.station[id];
     if (!alert) continue;
     const n = nearest(eqs, id);
-    if (n >= 0) levels[n] = Math.max(levels[n], intensity_float_to_int(i));
+    if (n >= 0) levels[n] = Math.max(levels[n], levelOf(i));
   }
   return levels;
 }

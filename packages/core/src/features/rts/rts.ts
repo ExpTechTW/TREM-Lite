@@ -3,7 +3,8 @@
  * ranking, and what the map shows while no earthquake holds it.
  * Ported from archive/legacy/src/js/index/core/rts.js.
  */
-import { intensity_float_to_int, int_to_string, search_loc_name } from "@/domain/utils";
+import { levelName, levelOf } from "@/domain/intensity";
+import { placeName, townOf } from "@/domain/towns";
 import { refreshEewBox } from "@/features/eew/infoBox";
 import { isAutoFocusLocked } from "@/features/focus/focus";
 import { setFeatures } from "@/features/map/mapSource";
@@ -25,7 +26,7 @@ import { TownPeaks } from "./townPeaks";
 const UNSTABLE_MS = 300_000;
 
 /** The bottom-right ranking's 60 s memory; everything else reads each frame as it comes. */
-const townPeaks = new TownPeaks(search_loc_name);
+const townPeaks = new TownPeaks();
 
 /** What a frame's stations add up to. */
 interface Summary {
@@ -91,17 +92,17 @@ function readStations(rts: RtsData, stations: Record<string, Station>): Summary 
     shake.add(lon, lat, st.i);
 
     if (id === ownStation) {
-      const place = search_loc_name(at.code);
+      const place = townOf(at.code);
       ui.currentStation = {
-        loc: place ? `${place.city}${place.town}` : "",
-        i: intensity_float_to_int(st.i),
+        loc: place ? placeName(place) : "",
+        i: levelOf(st.i),
         rawI: st.i,
         pga: st.pga,
       };
     }
 
     if (alert && st.alert) {
-      const level = intensity_float_to_int(st.i);
+      const level = levelOf(st.i);
       if (!overlay && (level > 0 || eewActive)) addIcon(level, lon, lat);
       else addDot(level, lon, lat);
 
@@ -168,7 +169,7 @@ function rankFrame(rts: RtsData | null): void {
   } else {
     trigger.loc = [];
   }
-  ui.maxIntensity = { i: max, label: int_to_string(max) };
+  ui.maxIntensity = { i: max, label: levelName(max) };
 }
 
 function onFrame(rts: RtsData | null): void {
@@ -181,7 +182,7 @@ function onFrame(rts: RtsData | null): void {
   rankFrame(rts);
 
   ui.maxPga = pga;
-  ui.maxPgaIntensity = alert && pga >= 5 ? intensity_float_to_int(2 * Math.log10(pga) + 0.7) : 0;
+  ui.maxPgaIntensity = alert && pga >= 5 ? levelOf(2 * Math.log10(pga) + 0.7) : 0;
   ui.rtsInfo = { level, trigger };
   variable.cache.bounds.rts = alerting;
   const { unstable } = variable.cache;
@@ -192,7 +193,7 @@ function resetMode(): void {
   ui.currentStation = null;
   ui.rtsInfo = { level: 0, trigger: 0 };
   ui.rtsIntensityRows = [];
-  ui.maxIntensity = { i: 0, label: int_to_string(0) };
+  ui.maxIntensity = { i: 0, label: levelName(0) };
   ui.maxPga = 0;
   ui.maxPgaIntensity = 0;
   ui.unstable = false;
