@@ -114,47 +114,6 @@ export function extractLocation(loc: string): string {
   return extracted;
 }
 
-/** Build an <img> from an inline SVG (used as a MapLibre sprite image). */
-function svgImage(svg: string): HTMLImageElement {
-  const img = new Image();
-  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-  return img;
-}
-
-export function createIntensityIconSquare(
-  intensity: string | number,
-  backgroundColor: string,
-  textColor: string,
-  strokeColor: string,
-): HTMLImageElement {
-  return svgImage(`
-    <svg width="60" height="60" xmlns="http://www.w3.org/2000/svg">
-      <rect x="2" y="2" width="56" height="56" rx="10" ry="10"
-        fill="${backgroundColor}" stroke="${strokeColor}" stroke-width="3" />
-      <text x="30" y="35" font-size="36" font-weight="bold" fill="${textColor}"
-        text-anchor="middle" dominant-baseline="middle"
-        font-family="Manrope, Noto Sans TC, sans-serif">${intensity}</text>
-    </svg>
-  `);
-}
-
-export function createIntensityIcon(
-  intensity: string | number,
-  backgroundColor: string,
-  textColor: string,
-  strokeColor: string,
-): HTMLImageElement {
-  return svgImage(`
-    <svg width="60" height="60" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="30" cy="30" r="28"
-        fill="${backgroundColor}" stroke="${strokeColor}" stroke-width="3" />
-      <text x="30" y="35" font-size="36" font-weight="bold" fill="${textColor}"
-        text-anchor="middle" dominant-baseline="middle"
-        font-family="Manrope, Noto Sans TC, sans-serif">${intensity}</text>
-    </svg>
-  `);
-}
-
 /** Each town's colour for its level: intensity's or long-period's palette, 0 unlit. */
 export function townColors(area: Record<string, number>, lpgm = false): Record<number, string> {
   const colors: Record<number, string> = {};

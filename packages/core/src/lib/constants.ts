@@ -62,7 +62,7 @@ export const COLOR = {
   } as Record<number, string>,
 } as const;
 
-/** Logical clip names — playback happens in Rust (see lib/audio.ts). */
+/** Logical clip names — playback goes through features/alert/audio.ts. */
 export const AUDIO = {
   ALERT: "ALERT",
   EEW: "EEW",
