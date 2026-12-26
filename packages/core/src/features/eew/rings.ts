@@ -8,6 +8,7 @@
  */
 import type { ExpressionSpecification, Map as MlMap } from "maplibre-gl";
 
+import { distance } from "@/domain/utils";
 import { mouseDown } from "@/features/focus/focus";
 import { addFeatureSource, replaceFeatures } from "@/features/map/mapSource";
 import { COLOR } from "@/lib/constants";
@@ -27,7 +28,7 @@ const pOutline = (id: string) => `${id}-p-wave-outline`;
 const sOutline = (id: string) => `${id}-s-wave-outline`;
 const sFill = (id: string) => `${id}-s-wave-background`;
 
-/** The rings last sent to the map, so a sub-pixel step does not rebuild them. */
+/** The rings last sent to the map, so that a step nobody could see does not rebuild them. */
 interface Rings {
   lon: number;
   lat: number;
@@ -98,17 +99,36 @@ export function removeRings(id: string): void {
   if (map.getSource(waveSource(id))) map.removeSource(waveSource(id));
 }
 
-/** Whether both rings would come out the same, to the pixel. */
-function samePicture(a: Rings, b: Rings): boolean {
+/** The nearest and farthest the view gets from an epicentre, km: a ring outside that range is not in it. */
+interface Reach {
+  near: number;
+  far: number;
+}
+
+/** Half a view is added on each side, so a ring is there before the map is moved to it. */
+function reach(map: MlMap, lon: number, lat: number): Reach {
+  const view = map.getBounds();
+  const [west, south, east, north] = [view.getWest(), view.getSouth(), view.getEast(), view.getNorth()];
+  const [dx, dy] = [(east - west) / 2, (north - south) / 2];
+  const [w, s, e, n] = [west - dx, south - dy, east + dx, north + dy];
+  const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+  return {
+    near: distance(lat, lon, clamp(lat, s, n), clamp(lon, w, e)),
+    far: Math.max(...[s, n].flatMap((y) => [w, e].map((x) => distance(lat, lon, y, x)))),
+  };
+}
+
+/** Whether a ring grown from `a` to `b` km looks the same: within a pixel, or out of view on the same side. */
+function sameRing(a: number, b: number, pixel: number, { near, far }: Reach): boolean {
+  return Math.abs(a - b) < pixel || Math.max(a, b) < near || Math.min(a, b) > far;
+}
+
+/** Whether both rings would come out the same. */
+function samePicture(map: MlMap, a: Rings, b: Rings): boolean {
+  if (a.bg !== b.bg || a.lon !== b.lon || a.lat !== b.lat || a.zoom !== b.zoom) return false;
   const pixel = kmPerPixel(b.lat, b.zoom);
-  return (
-    a.bg === b.bg &&
-    a.lon === b.lon &&
-    a.lat === b.lat &&
-    a.zoom === b.zoom &&
-    Math.abs(a.p - b.p) < pixel &&
-    Math.abs(a.s - b.s) < pixel
-  );
+  const view = reach(map, b.lon, b.lat);
+  return sameRing(a.p, b.p, pixel, view) && sameRing(a.s, b.s, pixel, view);
 }
 
 /** One tick for every EEW; the last one gone, the timer stops. */
@@ -130,7 +150,7 @@ function growRings(): void {
     eew.dist = times.radii(depth, time, now());
     const next: Rings = { lon, lat, zoom, bg, p: eew.dist.p_dist, s: eew.dist.s_dist };
     const last = drawn.get(eew.id);
-    if (last && samePicture(last, next)) continue;
+    if (last && samePicture(map, last, next)) continue;
     drawn.set(eew.id, next);
     replaceFeatures(map, waveSource(eew.id), [
       wavefront(lon, lat, next.p, zoom, { ring: "p" }),
