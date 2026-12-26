@@ -10,24 +10,26 @@ import { invoke } from "@tauri-apps/api/core";
 
 import { AUDIO } from "@/lib/constants";
 import { getConfig } from "@/lib/config";
-import { events } from "@/lib/events";
+import { events, type TremEvents } from "@/lib/events";
 import { inTauri } from "@/lib/env";
 import { createLogger } from "@/lib/logger";
 import { webAudio, type QueueName } from "./webAudio";
 
 const log = createLogger("audio");
 
-export function enqueue(queue: QueueName, sound: string): void {
+function enqueue(queue: QueueName, sound: string): void {
   log.info(`音效排入 ${queue} 佇列：${sound}`);
   if (!inTauri) return webAudio.enqueue(queue, sound);
   void invoke("audio_enqueue", { queue, sound });
 }
-export function play(sound: string): void {
+
+function play(sound: string): void {
   log.info(`播放音效：${sound}`);
   if (!inTauri) return webAudio.play(sound);
   void invoke("audio_play", { sound });
 }
-export function clearQueue(queue: QueueName): void {
+
+function clearQueue(queue: QueueName): void {
   log.debug(`清空 ${queue} 佇列裡還沒播的音效`);
   if (!inTauri) return webAudio.clear(queue);
   void invoke("audio_clear", { queue });
@@ -46,15 +48,37 @@ export function stopAll(): void {
   if (!inTauri) return webAudio.stopAll();
   void invoke("audio_stop_all");
 }
-function sfx(key: string): boolean {
+
+function allowed(setting: string): boolean {
   try {
-    const on = !!getConfig()["check-box"][key];
-    if (!on) log.debug(`音效設定 ${key} 關閉，這次不播`);
+    const on = !!getConfig()["check-box"][setting];
+    if (!on) log.debug(`音效設定 ${setting} 關閉，這次不播`);
     return on;
   } catch {
     return false;
   }
 }
+
+/** Play a clip its setting allows: in its queue, or at once over whatever is playing. */
+function effect(setting: string, sound: string, queue?: QueueName): void {
+  if (!allowed(setting)) return;
+  if (queue) enqueue(queue, sound);
+  else play(sound);
+}
+
+/** The events that play one clip, whatever they carry. */
+const EFFECTS: [event: keyof TremEvents, ...Parameters<typeof effect>][] = [
+  ["EewAlert", "sound-effects-EEW2", AUDIO.ALERT, "eew"],
+  ["RtsPga2", "sound-effects-PGA2", AUDIO.PGA2, "pga"],
+  ["RtsPga1", "sound-effects-PGA1", AUDIO.PGA1, "pga"],
+  ["RtsShindo2", "sound-effects-Shindo2", AUDIO.SHINDO2, "shindo"],
+  ["RtsShindo1", "sound-effects-Shindo1", AUDIO.SHINDO1, "shindo"],
+  ["RtsShindo0", "sound-effects-Shindo0", AUDIO.SHINDO0, "shindo"],
+  ["ReportRelease", "sound-effects-Report", AUDIO.REPORT],
+  ["LpgmRelease", "sound-effects-PAlert", AUDIO.INTENSITY],
+  ["IntensityRelease", "sound-effects-PAlert", AUDIO.INTENSITY],
+  ["IntensityUpdate", "sound-effects-PAlert", AUDIO.INTENSITY],
+];
 
 let bound = false;
 
@@ -63,56 +87,16 @@ export function initAudio(): void {
   if (bound) return;
   bound = true;
 
+  for (const [event, ...played] of EFFECTS) events.on(event, () => effect(...played));
+
   events.on("EewRelease", ({ data }) => {
-    if (data.status == 1) {
-      if (sfx("sound-effects-EEW2")) enqueue("eew", AUDIO.ALERT);
-    } else {
-      if (sfx("sound-effects-EEW")) enqueue("eew", AUDIO.EEW);
-    }
+    if (data.status == 1) effect("sound-effects-EEW2", AUDIO.ALERT, "eew");
+    else effect("sound-effects-EEW", AUDIO.EEW, "eew");
   });
-
-  events.on("EewAlert", () => {
-    if (sfx("sound-effects-EEW2")) enqueue("eew", AUDIO.ALERT);
-  });
-
   events.on("EewUpdate", () => {
     clearQueue("update");
-    if (sfx("sound-effects-Update")) enqueue("update", AUDIO.UPDATE);
+    effect("sound-effects-Update", AUDIO.UPDATE, "update");
   });
-
-  events.on("RtsPga2", () => {
-    if (sfx("sound-effects-PGA2")) enqueue("pga", AUDIO.PGA2);
-  });
-  events.on("RtsPga1", () => {
-    if (sfx("sound-effects-PGA1")) enqueue("pga", AUDIO.PGA1);
-  });
-
-  events.on("RtsShindo2", () => {
-    if (sfx("sound-effects-Shindo2")) enqueue("shindo", AUDIO.SHINDO2);
-  });
-  events.on("RtsShindo1", () => {
-    if (sfx("sound-effects-Shindo1")) enqueue("shindo", AUDIO.SHINDO1);
-  });
-  events.on("RtsShindo0", () => {
-    if (sfx("sound-effects-Shindo0")) enqueue("shindo", AUDIO.SHINDO0);
-  });
-
-  events.on("ReportRelease", () => {
-    if (sfx("sound-effects-Report")) play(AUDIO.REPORT);
-  });
-
-  events.on("LpgmRelease", () => {
-    if (sfx("sound-effects-PAlert")) play(AUDIO.INTENSITY);
-  });
-  events.on("IntensityRelease", () => {
-    if (sfx("sound-effects-PAlert")) play(AUDIO.INTENSITY);
-  });
-  events.on("IntensityUpdate", () => {
-    if (sfx("sound-effects-PAlert")) play(AUDIO.INTENSITY);
-  });
-
   // TSUNAMI always plays.
-  events.on("TsunamiRelease", () => {
-    play(AUDIO.TSUNAMI);
-  });
+  events.on("TsunamiRelease", () => play(AUDIO.TSUNAMI));
 }

@@ -1,12 +1,13 @@
 /** zh-TW speech announcements corresponding to the legacy speak-tts wiring. */
-import { extractLocation, int_to_string, search_loc_name } from "@/domain/utils";
-
+import { extractLocation, int_to_string } from "@/domain/utils";
 import { INTENSITY_LIST } from "@/lib/constants";
 import { getConfig } from "@/lib/config";
 import { events } from "@/lib/events";
 import { createLogger } from "@/lib/logger";
 import type { ReportListItem } from "@/lib/types";
 import { variable } from "@/lib/variable";
+
+import { citiesOf, legacyStationPlace } from "./places";
 
 interface EewSpeechState {
   lastLoc: string;
@@ -76,6 +77,19 @@ function pronunciation(text: string): string {
     .replaceAll("為", "圍");
 }
 
+/** The three highest levels anything was felt at, each with its places. */
+function describeLevels(places: Record<number, string[]>, highest: number, name: (level: number) => string): string {
+  let text = "";
+  let described = 0;
+  for (let level = highest; level >= 1 && described < 3; level--) {
+    if (!places[level]?.length) continue;
+    const lead = described === 0 ? "這次地震，最大" : described === 1 ? "此外" : "";
+    text += `，${lead}${name(level)} 地區 ${places[level].join("，")}`;
+    described++;
+  }
+  return text;
+}
+
 /** How long an update is shown when there is no speech to wait for. */
 const UNSPOKEN_UPDATE_MS = 15_000;
 
@@ -89,7 +103,7 @@ function announceReport(data: ReportListItem, update: boolean, onEnd?: () => voi
     }
   }
 
-  let text = [
+  const summary = [
     update ? "地震報告更新" : "地震報告",
     chineseTime(data.time),
     `發生最大震度 ${int_to_string(maximum)} 地震`,
@@ -98,15 +112,8 @@ function announceReport(data: ReportListItem, update: boolean, onEnd?: () => voi
     `地震規模為 ${data.mag.toFixed(1)}`,
   ].join("，");
 
-  let described = 0;
-  for (let intensity = 9; intensity >= 1 && described < 3; intensity--) {
-    const places = stations[intensity];
-    if (!places?.length) continue;
-    const lead = described === 0 ? "這次地震，最大" : described === 1 ? "此外" : "";
-    text += `，${lead}震度 ${int_to_string(intensity)} 地區 ${places.join("，")}`;
-    described++;
-  }
-  speak(pronunciation(text), false, onEnd);
+  const levels = describeLevels(stations, 9, (intensity) => `震度 ${int_to_string(intensity)}`);
+  speak(pronunciation(summary + levels), false, onEnd);
 }
 
 function announceLpgm(data: { id: number; time: number; list: { id: number; lpgm: number }[] }): void {
@@ -115,8 +122,7 @@ function announceLpgm(data: { id: number; time: number; list: { id: number; lpgm
   let maxCity = "";
   for (const item of data.list) {
     if (!item.lpgm) continue;
-    const station = variable.legacyStation?.[item.id]?.info.at(-1);
-    const location = station ? search_loc_name(station.code) : null;
+    const location = legacyStationPlace(item.id);
     if (!location) continue;
     (stations[item.lpgm] ??= []).push(`${location.city}${location.town}`);
     if (item.lpgm > maximum) {
@@ -125,43 +131,21 @@ function announceLpgm(data: { id: number; time: number; list: { id: number; lpgm
     }
   }
 
-  let text = `長週期地震動觀測資訊，${chineseTime(data.id)}，${maxCity}觀測到最大長週期地震動階級${maximum}`;
-  let described = 0;
-  for (let level = 4; level >= 1 && described < 3; level--) {
-    const places = stations[level];
-    if (!places?.length) continue;
-    const lead = described === 0 ? "這次地震，最大" : described === 1 ? "此外" : "";
-    text += `，${lead}長週期地震動階級 ${level} 地區 ${places.join("，")}`;
-    described++;
-  }
-  speak(pronunciation(text), false);
+  const summary = `長週期地震動觀測資訊，${chineseTime(data.id)}，${maxCity}觀測到最大長週期地震動階級${maximum}`;
+  speak(pronunciation(summary + describeLevels(stations, 4, (level) => `長週期地震動階級 ${level}`)), false);
 }
 
 export function initSpeech(): void {
   if (initialized) return;
   initialized = true;
 
+  const UNSAID = { lastLoc: "", lastIntensity: -1 };
   events.on("EewRelease", ({ data }) => {
-    cache.set(data.id, {
-      lastLoc: "",
-      lastIntensity: -1,
-      loc: data.eq.loc,
-      intensity: data.eq.max,
-    });
+    cache.set(data.id, { ...UNSAID, loc: data.eq.loc, intensity: data.eq.max });
   });
   events.on("EewUpdate", ({ data }) => {
-    const state = cache.get(data.id);
-    if (state) {
-      state.loc = data.eq.loc;
-      state.intensity = data.eq.max;
-    } else {
-      cache.set(data.id, {
-        lastLoc: "",
-        lastIntensity: -1,
-        loc: data.eq.loc,
-        intensity: data.eq.max,
-      });
-    }
+    const said = cache.get(data.id) ?? UNSAID;
+    cache.set(data.id, { ...said, loc: data.eq.loc, intensity: data.eq.max });
   });
   events.on("EewEnd", ({ data }) => cache.delete(data.id));
 
@@ -180,15 +164,8 @@ export function initSpeech(): void {
   const announceIntensity = (data: { max: number; area: Record<number, number[]> }) => {
     if (variable.cache.intensity.max >= data.max) return;
     const max = Math.max(data.max, ...Object.keys(data.area).map(Number));
-    const cities = new Set<string>();
-    for (const code of data.area[max] ?? []) {
-      const location = search_loc_name(code);
-      if (location) cities.add(location.city);
-    }
-    const locations = [...cities];
-    speak(
-      `震度速報，震度${INTENSITY_LIST[max] ?? max}${locations.length ? `，${locations.join("、")}` : ""}`,
-    );
+    const cities = citiesOf(data.area[max]);
+    speak(`震度速報，震度${INTENSITY_LIST[max] ?? max}${cities.length ? `，${cities.join("、")}` : ""}`);
   };
   events.on("IntensityRelease", ({ data }) => announceIntensity(data));
   events.on("IntensityUpdate", ({ data }) => announceIntensity(data));

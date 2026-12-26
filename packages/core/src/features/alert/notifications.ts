@@ -5,19 +5,21 @@ import {
   sendNotification,
 } from "@tauri-apps/plugin-notification";
 
-import { formatTimestamp, int_to_string, search_loc_name } from "@/domain/utils";
+import { formatTimestamp, int_to_string } from "@/domain/utils";
 import { inTauri } from "@/lib/env";
 import { events } from "@/lib/events";
 import { createLogger } from "@/lib/logger";
 import type { EewData, ReportListItem } from "@/lib/types";
 import { variable } from "@/lib/variable";
 
+import { citiesOf, legacyStationPlace } from "./places";
+
 let initialized = false;
 let permission: boolean | null = null;
 
 const log = createLogger("notify");
 
-export async function sendDesktopNotification(title: string, body: string): Promise<void> {
+async function sendDesktopNotification(title: string, body: string): Promise<void> {
   if (!inTauri) return;
   try {
     if (permission == null) {
@@ -49,15 +51,12 @@ function reportMaximum(report: ReportListItem): { intensity: number; county: str
   return { intensity, county };
 }
 
-function intensityCities(area: Record<number, number[]>): { intensity: number; cities: string[] } {
-  const intensity = Math.max(0, ...Object.keys(area).map(Number));
-  const cities = new Set<string>();
-  for (const code of area[intensity] ?? []) {
-    const location = search_loc_name(code);
-    if (location) cities.add(location.city);
-  }
-  return { intensity, cities: [...cities] };
-}
+/** The station alerts, by how strong they are. */
+const RTS_NOTICE = {
+  RtsShindo2: "🟥 強震檢測",
+  RtsShindo1: "🟧 震動檢測",
+  RtsShindo0: "🟩 弱反應",
+} as const;
 
 export function initNotifications(): void {
   if (initialized) return;
@@ -80,9 +79,9 @@ export function initNotifications(): void {
     );
   });
 
-  events.on("RtsShindo2", () => void sendDesktopNotification("🟥 強震檢測", "請注意今後的資訊。"));
-  events.on("RtsShindo1", () => void sendDesktopNotification("🟧 震動檢測", "請注意今後的資訊。"));
-  events.on("RtsShindo0", () => void sendDesktopNotification("🟩 弱反應", "請注意今後的資訊。"));
+  for (const [event, title] of Object.entries(RTS_NOTICE) as [keyof typeof RTS_NOTICE, string][]) {
+    events.on(event, () => void sendDesktopNotification(title, "請注意今後的資訊。"));
+  }
 
   events.on("ReportRelease", ({ data, update }) => {
     const maximum = reportMaximum(data);
@@ -96,10 +95,10 @@ export function initNotifications(): void {
 
   const intensityNotice = (data: { id: number; max: number; area: Record<number, number[]> }) => {
     if (variable.cache.intensity.max >= data.max) return;
-    const maximum = intensityCities(data.area);
+    const level = Math.max(0, ...Object.keys(data.area).map(Number));
     void sendDesktopNotification(
       `📨 震度速報 [${formatTimestamp(data.id)}]`,
-      `震度${int_to_string(maximum.intensity)} ${maximum.cities.join("、")}`,
+      `震度${int_to_string(level)} ${citiesOf(data.area[level]).join("、")}`,
     );
   };
   events.on("IntensityRelease", ({ data }) => intensityNotice(data));
@@ -110,10 +109,8 @@ export function initNotifications(): void {
     let city = "";
     for (const item of data.list) {
       if (item.lpgm <= max) continue;
-      const station = variable.legacyStation?.[item.id]?.info.at(-1);
-      const location = station ? search_loc_name(station.code) : null;
       max = item.lpgm;
-      city = location?.city ?? city;
+      city = legacyStationPlace(item.id)?.city ?? city;
     }
     void sendDesktopNotification("🔔 長週期地震動", `${city}觀測到最大長週期地震動階級${max}。`);
   });
