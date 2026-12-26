@@ -4,8 +4,6 @@ import { useRerenderOn } from "@/hooks/useTremEvent";
 import { INTENSITY_LIST } from "@/lib/constants";
 import { variable } from "@/lib/variable";
 
-import "./intensity-legend.css";
-
 /** Full scale: indices 1..9 are 1, 2, 3, 4, 5⁻, 5⁺, 6⁻, 6⁺, 7. */
 const LEGEND_FULL = INTENSITY_LIST.length - 1;
 
