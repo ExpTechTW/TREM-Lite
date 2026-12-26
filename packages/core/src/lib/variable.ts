@@ -12,6 +12,12 @@ import type { Map as MlMap } from "maplibre-gl";
 import type { Coord, EewData, RtsData, Station } from "./types";
 import type { RtsTriggerLocation } from "./variable.ui";
 
+/** The level an EEW is expected to bring each town, by town code, and the highest of them. */
+export interface EstimatedArea {
+  max_i: number;
+  towns: Record<string, number>;
+}
+
 /** What the trigger's sounds remember between frames (features/rts/alertSound.ts). */
 export interface AlertAudio {
   shindo: number;
@@ -50,7 +56,8 @@ export interface TremVariable {
     show_eew_box: boolean;
     rts_trigger: { max: number; loc: RtsTriggerLocation[] };
     last_report: unknown;
-    eewIntensityArea: Record<string, unknown>;
+    /** Each active EEW's estimate, by its id (features/estimate). */
+    eewIntensityArea: Record<string, EstimatedArea>;
     show_intensity: boolean;
     show_lpgm: boolean;
     eew_last: Record<string, unknown>;
