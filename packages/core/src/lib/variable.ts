@@ -9,7 +9,7 @@
  */
 import type { Map as MlMap } from "maplibre-gl";
 
-import type { Coord, EewData, RtsData, Station } from "./types";
+import type { Coord, EewData, IntensityReport, LpgmReport, ReportListItem, RtsData, Station } from "./types";
 import type { RtsTriggerLocation } from "./variable.ui";
 
 /** The level an EEW is expected to bring each town, by town code, and the highest of them. */
@@ -34,18 +34,25 @@ export const quietAudio = (): AlertAudio => ({
   count: { pga_1: 0, pga_2: 0, shindo_1: 0, shindo_2: 0 },
 });
 
+/** What is remembered of an id: when it was first seen, and the last serial taken (features/data/lifecycle.ts). */
+export interface Seen {
+  last_time: number;
+  serial: number;
+}
+
 export interface TremVariable {
   map: MlMap | null;
   data: {
     rts: RtsData | null;
-    intensity: unknown[];
-    report: unknown[];
+    intensity: IntensityReport[];
+    /** The report panel's rows. */
+    report: ReportListItem[];
     eew: EewData[];
-    lpgm: unknown[];
+    lpgm: LpgmReport[];
   };
   /** 0 realtime (SSE) | 2 replay (HTTP) | 3 replay (file). 1, legacy's WebSocket mode, is never set. */
   play_mode: number;
-  replay: { start_time: number; local_time: number; dev: boolean };
+  replay: { start_time: number; local_time: number };
   /** Hex-id stations of the rts.v1 feed (see features/data/resource.ts). */
   station: Record<string, Station> | null;
   /** Decimal-id stations of the older network, still named by lpgm reports. */
@@ -53,15 +60,15 @@ export interface TremVariable {
   cache: {
     rts_alert: boolean;
     unstable: number;
-    show_eew_box: boolean;
     rts_trigger: { max: number; loc: RtsTriggerLocation[] };
-    last_report: unknown;
+    /** The report the idle map shows (features/report/shownReport.ts). */
+    last_report: ReportListItem | null;
     /** Each active EEW's estimate, by its id (features/estimate). */
     eewIntensityArea: Record<string, EstimatedArea>;
     show_intensity: boolean;
     show_lpgm: boolean;
-    eew_last: Record<string, unknown>;
-    intensity_last: Record<string, unknown>;
+    eew_last: Record<string, Seen>;
+    intensity_last: Record<string, Seen>;
     /** The clock's calibration: server − local, ms (lib/ntp.ts). */
     time: { offset: number };
     intensity: { time: number; max: number };
@@ -83,13 +90,12 @@ export const variable: TremVariable = {
     lpgm: [],
   },
   play_mode: 0,
-  replay: { start_time: 0, local_time: 0, dev: false },
+  replay: { start_time: 0, local_time: 0 },
   station: null,
   legacyStation: null,
   cache: {
     rts_alert: false,
     unstable: 0,
-    show_eew_box: false,
     rts_trigger: { max: 0, loc: [] },
     last_report: null,
     eewIntensityArea: {},

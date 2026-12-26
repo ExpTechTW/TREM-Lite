@@ -27,10 +27,10 @@ import { INTENSITY_LIST } from "@/lib/constants";
 import { HOST } from "@/lib/endpoints";
 import { createLogger, fmtDur } from "@/lib/logger";
 import { realNow } from "@/lib/ntp";
-import type { RtsData } from "@/lib/types";
+import type { EewData, IntensityReport, RtsData } from "@/lib/types";
 
 import type { ConnLog } from "./connLog";
-import { readIntensityXml, type IntensityReport } from "./intensityV1";
+import { readIntensityXml } from "./intensityV1";
 import { openStream } from "./openStream";
 import { lookups } from "./rtsLookups";
 import { readRtsV1 } from "./rtsV1";
@@ -44,7 +44,7 @@ const TOPICS = LIVE_TOPICS.join(",");
 export interface LiveHandlers {
   onRts: (rts: RtsData) => void;
   /** Every EEW in force: replaces the previous list. */
-  onEew: (list: unknown) => void;
+  onEew: (list: EewData[]) => void;
   onIntensity: (reports: IntensityReport[]) => void;
   /** An eq.report.v1 message. */
   onReport: (message: ReportMessage) => void;
@@ -137,7 +137,7 @@ function frameHandlers(conn: ConnLog, on: LiveHandlers): FrameHandlers {
     },
     eew: (list) => {
       log.info(`${conn.label} 收到 EEW：${eewSummary(list)}`);
-      on.onEew(list);
+      on.onEew(list as EewData[]);
     },
     report: (message) => {
       const d = message.data as { id?: unknown; loc?: unknown; mag?: unknown };

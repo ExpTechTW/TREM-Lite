@@ -10,7 +10,7 @@
  * Which reports are new, revised or already seen is reportBook.ts's: by id
  * and earthquake, not md5, and only one under 48 h old is announced.
  */
-import { REPORT_LIMIT, SHOW_REPORT } from "@/lib/constants";
+import { REPORT_LIMIT } from "@/lib/constants";
 import { events } from "@/lib/events";
 import { createLogger } from "@/lib/logger";
 import { now } from "@/lib/ntp";
@@ -48,7 +48,7 @@ let quietNextList = false;
 
 /** The panel's rows. */
 export function getReports(): ReportListItem[] {
-  return variable.data.report as ReportListItem[];
+  return variable.data.report;
 }
 
 /** The newest report, whatever the panel shows. */
@@ -159,7 +159,7 @@ function parseList(text: string): ReportListItem[] | null {
  */
 async function seedIdleMap(): Promise<void> {
   const newest = visible(book.list)[0];
-  if (!SHOW_REPORT || !newest) return;
+  if (!newest) return;
   const asked = replayEpoch;
   const detail = await fetchReport(newest.id);
   if (detail && asked === replayEpoch) showReport(detail);
@@ -197,7 +197,6 @@ function logChange(c: ReportChange, via: string): void {
  * stream's own copy, when there is one, carries them too.
  */
 async function release(change: ReportChange, fallback: ReportListItem | null = null): Promise<void> {
-  if (!SHOW_REPORT) return;
   const asked = replayEpoch;
   const detail = (await fetchReport(change.report.id)) ?? fallback;
   if (detail && asked === replayEpoch && !variable.replay.start_time) {

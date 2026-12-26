@@ -12,13 +12,7 @@
  * `area`, which lists only levels 1 and up. `status` (issued / updated /
  * final) is passed on; a new `serial` is what marks an update.
  */
-export interface IntensityReport {
-  id: number;
-  serial: number;
-  status: string;
-  max: number;
-  area: Record<string, number[]>;
-}
+import type { IntensityReport } from "@/lib/types";
 
 /** The highest level in an area, 0 when it lists none. */
 function highest(area: Record<string, number[]>): number {

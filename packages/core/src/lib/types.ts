@@ -27,7 +27,7 @@ export interface EewData {
   time?: number;
   /** How far its waves have come, km (domain/travelTimes.ts). */
   dist?: { p_dist: number; s_dist: number };
-  // lifecycle flags set by DataManager
+  // Set here as it is cancelled or ends (features/data/eewLifecycle.ts).
   EewEnd?: boolean;
   status3Time?: number;
 }
@@ -72,7 +72,26 @@ export interface ReportListItem {
   int?: number;
   /** content fingerprint from the report list — used to detect new reports */
   md5?: string;
-  list?: Record<string, { int: number; town: Record<string, { int: number; lon: number; lat: number }> }>;
+  list?: Record<string, { int: number; town: Record<string, Coord & { int: number }> }>;
+}
+
+/** A shake report: the towns at each level, from 1 up. */
+export interface IntensityReport {
+  /** The time of the shake, ms. */
+  id: number;
+  serial: number;
+  status: string;
+  max: number;
+  area: Record<string, number[]>;
+  IntensityEnd?: boolean;
+}
+
+/** A long-period ground motion report: each station's class. */
+export interface LpgmReport {
+  id: number;
+  time: number;
+  list: { id: number; lpgm: number }[];
+  LpgmEnd?: boolean;
 }
 
 /** Envelope used across most events (mirrors the old `ans` shape). */
@@ -124,11 +143,11 @@ export type TremEvents = {
   /** 預估震度著色更新或被蓋掉。圖例照 cache 重畫。 */
   EewAreaPaint: void;
 
-  IntensityRelease: Ans<{ id: number; max: number; area: Record<number, number[]> }>;
-  IntensityUpdate: Ans<{ id: number; max: number; area: Record<number, number[]> }>;
-  IntensityEnd: Ans<unknown>;
+  IntensityRelease: Ans<IntensityReport>;
+  IntensityUpdate: Ans<IntensityReport>;
+  IntensityEnd: Ans<IntensityReport>;
 
-  LpgmRelease: Ans<{ id: number; time: number; list: { id: number; lpgm: number }[] }>;
+  LpgmRelease: Ans<LpgmReport>;
 
   /** An earthquake report from the live stream (eq.report.v1): `data` is one report, unchecked. */
   DataReport: { reason: number; data: unknown };

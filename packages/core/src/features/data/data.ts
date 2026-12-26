@@ -16,7 +16,7 @@ import { LAST_DATA_TIMEOUT_ERROR } from "@/lib/constants";
 import { events } from "@/lib/events";
 import { createLogger } from "@/lib/logger";
 import { now, realNow } from "@/lib/ntp";
-import type { EewData, RtsData } from "@/lib/types";
+import type { RtsData } from "@/lib/types";
 import { variable, type TremVariable } from "@/lib/variable";
 
 import { processEew } from "./eewLifecycle";
@@ -105,7 +105,7 @@ function startStream(): LiveStream {
         setRts(rts);
         variable.cache.last_data_time = realNow();
       }),
-      onEew: whileLive((list) => processEew(list as EewData[])),
+      onEew: whileLive(processEew),
       onIntensity: whileLive(processIntensity),
       // Reports are reportList.ts's: it keeps the list, and fetches it again on
       // each connection to fill what the stream does not replay.
@@ -142,7 +142,7 @@ async function startFileReplay(): Promise<void> {
   if (asked !== epoch || !found.length) return;
   log.info(`找到 ${found.length} 個重播檔（replay/），進入檔案重播`);
   frames = found;
-  switchPlayMode(3, { start_time: found[0].time, local_time: 0, dev: false });
+  switchPlayMode(3, { start_time: found[0].time, local_time: 0 });
   events.emit("ReplayStateChange", { active: true });
 }
 
@@ -150,7 +150,7 @@ async function startFileReplay(): Promise<void> {
 async function playFrame(): Promise<void> {
   const frame = frames.shift();
   if (!frame) {
-    switchPlayMode(0, { start_time: 0, local_time: 0, dev: false });
+    switchPlayMode(0, { start_time: 0, local_time: 0 });
     events.emit("ReplayStateChange", { active: false });
     return;
   }

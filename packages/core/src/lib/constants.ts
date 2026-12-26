@@ -1,6 +1,6 @@
 /**
  * Static app constants — ported from archive/legacy/src/js/index/constant.js `TREM.constant`.
- * Colors are the single source of truth shared with styles/globals.css tokens.
+ * Colors are the single source of truth shared with styles/theme.css tokens.
  */
 
 export const COLOR = {
@@ -100,8 +100,6 @@ export const MAP = {
   ] as [[number, number], [number, number]],
   OPTIONS: { padding: 20, duration: 0 },
 } as const;
-
-export const SHOW_REPORT = true;
 
 /** CWA intensity labels 0..9. */
 export const INTENSITY_LIST = ["0", "1", "2", "3", "4", "5⁻", "5⁺", "6⁻", "6⁺", "7"];

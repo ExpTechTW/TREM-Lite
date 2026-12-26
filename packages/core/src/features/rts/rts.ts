@@ -11,7 +11,7 @@ import { setFeatures } from "@/features/map/mapSource";
 import { forgetReportPoint, showReportPoint } from "@/features/report/report";
 import { getConfig, idleMap, onConfigUpdated } from "@/lib/config";
 import { events } from "@/lib/events";
-import type { Coord, ReportListItem, RtsData, Station } from "@/lib/types";
+import type { Coord, RtsData, Station } from "@/lib/types";
 import { eventHoldsMap, quietAudio, variable } from "@/lib/variable";
 import { ui } from "@/lib/variable.ui";
 
@@ -145,7 +145,7 @@ function drawFrame(rts: RtsData | null): void {
   if (report) {
     // 使用者鎖定地圖查看報告時不重畫報告點，避免打斷（對應舊版 rts.js:354）。
     if (!cache.bounds.report.length || !isAutoFocusLocked()) {
-      showReportPoint(cache.last_report as ReportListItem | null);
+      showReportPoint(cache.last_report);
     }
   } else if (rts || live) {
     clearReport();

@@ -2,9 +2,8 @@
  * Which report the map shows while no earthquake holds it (`last_report`):
  * the latest one, or an update for as long as it is being announced.
  */
+import { resendRts } from "@/features/rts/resend";
 import { idleMap } from "@/lib/config";
-import { SHOW_REPORT } from "@/lib/constants";
-import { events } from "@/lib/events";
 import type { ReportListItem } from "@/lib/types";
 import { eventHoldsMap, variable } from "@/lib/variable";
 
@@ -34,13 +33,13 @@ export function showReport(report: ReportListItem): void {
  */
 function showWhenIdle(report: ReportListItem): void {
   variable.cache.last_report = report;
-  events.emit("DataRts", { info: { type: variable.play_mode }, data: variable.data.rts });
+  resendRts();
 }
 
 /** A report was released: show it, an update until its announcement ends. */
 export function onReportRelease({ data, update }: { data: ReportListItem; update?: boolean }): void {
   updateOnShow = update ? data.id : null;
-  if (SHOW_REPORT) showReport(data);
+  showReport(data);
   if (data.trem && Math.abs(data.trem - variable.cache.intensity.time) < 15000) {
     variable.cache.intensity.time = 0;
     variable.cache.intensity.max = 0;
@@ -61,8 +60,8 @@ export async function endUpdate(id: string, latest: ReportListItem | undefined):
  * stored: show the stored version, whose station list may differ.
  */
 export async function adoptStored(id: string): Promise<void> {
-  const shown = () => variable.play_mode === 0 && (variable.cache.last_report as ReportListItem | null)?.id === id;
-  if (!SHOW_REPORT || !shown()) return;
+  const shown = () => variable.play_mode === 0 && variable.cache.last_report?.id === id;
+  if (!shown()) return;
   const detail = await fetchReport(id);
   if (detail && shown()) showWhenIdle(detail);
 }

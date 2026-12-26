@@ -5,8 +5,8 @@
  */
 import { HTTP_TIMEOUT } from "@/lib/constants";
 import { API_1, HOST } from "@/lib/endpoints";
-import { withController } from "@/lib/http";
-import type { EewData } from "@/lib/types";
+import { http } from "@/lib/http";
+import type { EewData, LpgmReport } from "@/lib/types";
 
 import { readIntensityV1 } from "./intensityV1";
 import { lookups } from "./rtsLookups";
@@ -29,16 +29,11 @@ export function abortPolls(): void {
  * report and tile entries that do benefit from it.
  */
 async function ask(archive: string, second: number, timeout: number): Promise<unknown> {
-  const { controller, execute } = withController(`https://${archive}/${second}`, timeout, { store: false });
+  const controller = new AbortController();
   inFlight.add(controller);
-  try {
-    const res = await execute();
-    return res.ok ? await res.json() : null;
-  } catch {
-    return null;
-  } finally {
-    inFlight.delete(controller);
-  }
+  const answer = await http.json(`https://${archive}/${second}`, { store: false, timeout, signal: controller.signal });
+  inFlight.delete(controller);
+  return answer;
 }
 
 /** The archives at `time`: RTS and EEW every call, intensity each 5th, lpgm each 7th. */
@@ -56,6 +51,6 @@ export async function pollArchives(time: number) {
     rts: rts ? readRtsV1(rts as RtsV1, lookups) : null,
     eew: eew as EewData[] | null,
     intensity: readIntensityV1(intensity),
-    lpgm: lpgm as unknown[] | null,
+    lpgm: lpgm as LpgmReport[] | null,
   };
 }

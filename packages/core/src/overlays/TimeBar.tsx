@@ -4,7 +4,7 @@ import { restartForUpdate } from "@/features/update/update";
 import { formatTime } from "@/lib/format";
 import { now } from "@/lib/ntp";
 import { ui } from "@/lib/variable.ui";
-import { variable } from "@/lib/variable";
+import { inReplay, variable } from "@/lib/variable";
 import { useRerenderOn, useTick } from "@/hooks/useTremEvent";
 
 // Made once: the bar renders every second.
@@ -30,7 +30,7 @@ const REPLAY_TEXT = { color: "#ffca00" };
 export function TimeBar() {
   useTick(1000);
   useRerenderOn("UpdateReady");
-  const replay = variable.play_mode === 2 || variable.play_mode === 3;
+  const replay = inReplay();
   const error = ui.internetError;
   const lost = variable.cache.last_data_time;
 

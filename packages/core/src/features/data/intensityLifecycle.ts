@@ -2,19 +2,17 @@
 import { events } from "@/lib/events";
 import { createLogger } from "@/lib/logger";
 import { now } from "@/lib/ntp";
+import type { IntensityReport } from "@/lib/types";
 import { variable } from "@/lib/variable";
 
-import type { IntensityReport } from "./intensityV1";
-import { dropOver, forgetOld, takeNewer, type Seen } from "./lifecycle";
+import { dropOver, forgetOld, takeNewer } from "./lifecycle";
 
 const log = createLogger("data");
 
 /** A report ends this long after its shake, which is its id. */
 const EXPIRY_MS = 600_000;
 
-type Report = IntensityReport & { IntensityEnd?: boolean };
-
-const over = (report: Report, at: number) => at - report.id > EXPIRY_MS || !!report.IntensityEnd;
+const over = (report: IntensityReport, at: number) => at - report.id > EXPIRY_MS || !!report.IntensityEnd;
 
 /** Whether the towns at any level differ, whatever their order. */
 export function areaChanged(a?: Record<string, number[]>, b?: Record<string, number[]>): boolean {
@@ -29,23 +27,23 @@ export function areaChanged(a?: Record<string, number[]>, b?: Record<string, num
 }
 
 /** Take shake reports: end the ones that are over, then release or update from each. */
-export function processIntensity(list: unknown[] | null | undefined): void {
+export function processIntensity(list: IntensityReport[] | null | undefined): void {
   const at = now();
   variable.data.intensity = dropOver(
-    variable.data.intensity as Report[],
+    variable.data.intensity,
     (report) => over(report, at),
     (report) =>
       events.emit("IntensityEnd", { info: { type: variable.play_mode }, data: { ...report, IntensityEnd: true } }),
   );
-  for (const data of Array.from((list ?? []) as Report[])) take(data, at);
-  forgetOld(variable.cache.intensity_last as Record<string, Seen>);
+  for (const data of Array.from(list ?? [])) take(data, at);
+  forgetOld(variable.cache.intensity_last);
 }
 
-function take(data: Report, at: number): void {
+function take(data: IntensityReport, at: number): void {
   if (!data.id || over(data, at)) return;
 
-  const list = variable.data.intensity as Report[];
-  const seen = variable.cache.intensity_last as Record<string, Seen>;
+  const list = variable.data.intensity;
+  const seen = variable.cache.intensity_last;
   const index = list.findIndex((item) => item.id == data.id);
   const before = index === -1 ? undefined : list[index];
   const ans = { info: { type: variable.play_mode }, data };

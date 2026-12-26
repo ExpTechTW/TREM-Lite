@@ -5,12 +5,7 @@
  * remembered a while longer, so the same serial sent again is nothing new.
  */
 import { now } from "@/lib/ntp";
-
-/** What is remembered of an id: when it was first seen, and the last serial taken. */
-export interface Seen {
-  last_time: number;
-  serial: number;
-}
+import type { Seen } from "@/lib/variable";
 
 /** How long an id is remembered, from when it was first seen. */
 const REMEMBER_MS = 600_000;

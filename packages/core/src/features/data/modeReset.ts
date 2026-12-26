@@ -1,5 +1,5 @@
 import { events } from "@/lib/events";
-import { variable } from "@/lib/variable";
+import { quietAudio, variable } from "@/lib/variable";
 import { ui } from "@/lib/variable.ui";
 
 /**
@@ -19,7 +19,6 @@ export function resetDomainState(mode: number): void {
   const cache = variable.cache;
   cache.rts_alert = false;
   cache.unstable = 0;
-  cache.show_eew_box = false;
   cache.rts_trigger = { max: 0, loc: [] };
   cache.eew_last = {};
   cache.intensity_last = {};
@@ -32,19 +31,14 @@ export function resetDomainState(mode: number): void {
   cache.bounds.rts = [];
   cache.bounds.intensity = [];
   cache.bounds.lpgm = [];
-  cache.audio = {
-    shindo: -1,
-    pga: -1,
-    status: { shindo: 0, pga: 0 },
-    count: { pga_1: 0, pga_2: 0, shindo_1: 0, shindo_2: 0 },
-  };
+  cache.audio = quietAudio();
 
   ui.currentEew = null;
   ui.currentTrigger = null;
   events.emit("EewDisplayUpdate");
 
   for (const data of eew) events.emit("EewEnd", { info, data: { ...data, EewEnd: true } });
-  for (const data of intensity as object[]) events.emit("IntensityEnd", { info, data: { ...data, IntensityEnd: 1 } });
+  for (const data of intensity) events.emit("IntensityEnd", { info, data: { ...data, IntensityEnd: true } });
   events.emit("DataModeReset");
   events.emit("DataRts", { info, data: null });
 }

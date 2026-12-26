@@ -24,7 +24,7 @@ let timeLimit: ReturnType<typeof setInterval> | undefined;
 
 export function startReplay(time: number, reportId?: string): void {
   log.info(`開始重播${reportId ? `報告 ${reportId}` : ""}，最長 ${REPLAY_MAX_MS / 1000} 秒`);
-  switchPlayMode(2, { start_time: Number(time), local_time: 0, dev: false });
+  switchPlayMode(2, { start_time: Number(time), local_time: 0 });
   events.emit("ReplayStateChange", { active: true, ...(reportId ? { reportId } : {}) });
   clearInterval(timeLimit);
   timeLimit = setInterval(() => {
@@ -43,7 +43,7 @@ export function startReplay(time: number, reportId?: string): void {
 
 export function stopReplay(): void {
   clearInterval(timeLimit);
-  switchPlayMode(0, { start_time: 0, local_time: 0, dev: false });
+  switchPlayMode(0, { start_time: 0, local_time: 0 });
   events.emit("ReplayStateChange", { active: false });
   if (isAutoFocusLocked()) return;
   setTimeout(() => {

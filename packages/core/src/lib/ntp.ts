@@ -30,7 +30,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "./env";
 import { http } from "./http";
 import { createLogger } from "./logger";
-import { variable } from "./variable";
+import { inReplay, variable } from "./variable";
 
 const log = createLogger("clock");
 const CALIBRATE_MS = 600_000;
@@ -51,13 +51,13 @@ export function realNow(): number {
 
 /** Replay-aware standard time in ms: the replay's clock during a replay. */
 export function now(): number {
-  const v = variable;
-  if ((v.play_mode === 2 || v.play_mode === 3) && v.replay.start_time) {
+  const { replay } = variable;
+  if (inReplay() && replay.start_time) {
     // Match the legacy clock: anchor elapsed real time on the first replay
     // tick. Without this initialization `Date.now() - 0` adds an entire Unix
     // epoch to the requested archive timestamp.
-    if (!v.replay.local_time) v.replay.local_time = realNow();
-    return v.replay.start_time + (realNow() - v.replay.local_time);
+    if (!replay.local_time) replay.local_time = realNow();
+    return replay.start_time + (realNow() - replay.local_time);
   }
   return realNow();
 }

@@ -6,7 +6,7 @@ import { now } from "@/lib/ntp";
 import type { EewData } from "@/lib/types";
 import { variable } from "@/lib/variable";
 
-import { dropOver, forgetOld, takeNewer, type Seen } from "./lifecycle";
+import { dropOver, forgetOld, takeNewer } from "./lifecycle";
 
 const log = createLogger("data");
 
@@ -31,14 +31,14 @@ export function processEew(list: EewData[] | null | undefined): void {
     (eew) => events.emit("EewEnd", { info: { type: variable.play_mode }, data: { ...eew, EewEnd: true } }),
   );
   for (const data of Array.from(list ?? [])) take(data, at);
-  forgetOld(variable.cache.eew_last as Record<string, Seen>);
+  forgetOld(variable.cache.eew_last);
 }
 
 function take(data: EewData, at: number): void {
   if (!data.eq?.time || expired(data, at) || data.EewEnd) return logSkipped(data, at);
 
   const list = variable.data.eew;
-  const seen = variable.cache.eew_last as Record<string, Seen>;
+  const seen = variable.cache.eew_last;
   const index = list.findIndex((item) => item.id == data.id);
   const before = index === -1 ? undefined : list[index];
   const ans = { info: { type: variable.play_mode }, data };
