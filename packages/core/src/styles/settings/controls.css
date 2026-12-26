@@ -61,11 +61,6 @@
   background: #ffffff1a;
 }
 
-.settings-actions svg {
-  width: 15px;
-  height: 15px;
-}
-
 .settings-actions .is-danger,
 .settings-row > .is-danger {
   color: #ff6b6b;
