@@ -1,14 +1,5 @@
 /** The few map-layer building blocks every feature repeats. */
-import type { ExpressionSpecification, GeoJSONSourceSpecification, Map as MlMap } from "maplibre-gl";
-
-/** An empty GeoJSON source, filled later through mapSource.ts. */
-export function addFeatureSource(
-  map: MlMap,
-  id: string,
-  options: Pick<GeoJSONSourceSpecification, "tolerance" | "buffer"> = {},
-): void {
-  map.addSource(id, { type: "geojson", data: { type: "FeatureCollection", features: [] }, ...options });
-}
+import type { ExpressionSpecification } from "maplibre-gl";
 
 export function point(
   lon: number,

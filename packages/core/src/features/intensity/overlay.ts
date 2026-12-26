@@ -7,8 +7,8 @@
 import { townColors } from "@/domain/utils";
 import { drawEewArea } from "@/features/estimate/estimate";
 import { focus } from "@/features/focus/focus";
-import { addFeatureSource, byProperty, byZoom, point } from "@/features/map/layers";
-import { paintTowns, setFeatures } from "@/features/map/mapSource";
+import { byProperty, byZoom, point } from "@/features/map/layers";
+import { addFeatureSource, paintTowns, setFeatures } from "@/features/map/mapSource";
 import { resendRts } from "@/features/rts/resend";
 import { events } from "@/lib/events";
 import type { Coord } from "@/lib/types";

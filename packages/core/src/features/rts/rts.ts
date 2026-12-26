@@ -4,7 +4,7 @@
  * Ported from archive/legacy/src/js/index/core/rts.js.
  */
 import { intensity_float_to_int, int_to_string, search_loc_name } from "@/domain/utils";
-import { show_eew } from "@/features/eew/eew";
+import { refreshEewBox } from "@/features/eew/infoBox";
 import { isAutoFocusLocked } from "@/features/focus/focus";
 import { setFeatures } from "@/features/map/mapSource";
 import { forgetReportPoint, showReportPoint } from "@/features/report/report";
@@ -165,7 +165,7 @@ function rankFrame(rts: RtsData | null): void {
   if (towns.length) {
     trigger.loc = rankPlaces(strongestBand(towns), 8);
     trigger.max = max;
-    show_eew(false);
+    refreshEewBox();
   } else {
     trigger.loc = [];
   }

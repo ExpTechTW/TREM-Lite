@@ -25,7 +25,8 @@ export interface EewData {
   final?: number;
   eq: Eq;
   time?: number;
-  dist?: { p_dist: number; s_dist: number; s_t: number };
+  /** How far its waves have come, km (domain/travelTimes.ts). */
+  dist?: { p_dist: number; s_dist: number };
   // lifecycle flags set by DataManager
   EewEnd?: boolean;
   status3Time?: number;

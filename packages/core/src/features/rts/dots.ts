@@ -7,8 +7,8 @@
  */
 import type { Map as MlMap } from "maplibre-gl";
 
-import { addFeatureSource, byProperty, byZoom, LEVELS_1_TO_9, point } from "@/features/map/layers";
-import { setFeatures } from "@/features/map/mapSource";
+import { byProperty, byZoom, LEVELS_1_TO_9, point } from "@/features/map/layers";
+import { addFeatureSource, setFeatures } from "@/features/map/mapSource";
 import { COLOR } from "@/lib/constants";
 
 import { RTS_PALETTE, rtsColorIndex } from "./palette";

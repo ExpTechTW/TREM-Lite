@@ -1,5 +1,5 @@
 /** GeoJSON source writes that skip the ones that would change nothing. */
-import type { GeoJSONSource, Map as MlMap } from "maplibre-gl";
+import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MlMap } from "maplibre-gl";
 
 const TOWNS = { source: "map", sourceLayer: "town" } as const;
 /** The towns paintTowns last coloured, so an unchanged colouring costs nothing. */
@@ -42,6 +42,16 @@ export function repaintTowns(map: MlMap): void {
 
 /** What each source was last given, keyed by the source object itself. */
 const sent = new WeakMap<GeoJSONSource, string>();
+
+/** Add an empty GeoJSON source, filled later through setFeatures or replaceFeatures. */
+export function addFeatureSource(
+  map: MlMap,
+  id: string,
+  options: Pick<GeoJSONSourceSpecification, "tolerance" | "buffer"> = {},
+): void {
+  map.addSource(id, { type: "geojson", data: { type: "FeatureCollection", features: [] }, ...options });
+  sent.set(map.getSource(id) as GeoJSONSource, "[]");
+}
 
 /**
  * `setData` a source, unless it would receive exactly what it already holds.

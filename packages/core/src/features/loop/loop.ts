@@ -1,72 +1,63 @@
-// Ported from archive/legacy/src/js/index/core/loop.js
-// The #time text + internet-warning DOM move to React overlays; this drives the
-// map flash (cross/box), the internet-error flag, and periodic NTP sync (Rust).
+/**
+ * The flash of the crosses and detection boxes, and the watch on the live
+ * data. Ported from archive/legacy/src/js/index/core/loop.js.
+ */
+import { refreshBox } from "@/features/box/box";
+import { refreshCross } from "@/features/cross/cross";
+import { rtsAsleep } from "@/features/data/data";
 import { LAST_DATA_TIMEOUT_ERROR } from "@/lib/constants";
 import { events } from "@/lib/events";
 import { realNow, startClock } from "@/lib/ntp";
-import { ui } from "@/lib/variable.ui";
 import { inReplay, variable } from "@/lib/variable";
+import { ui } from "@/lib/variable.ui";
 
-import { refresh_box } from "@/features/box/box";
-import { rtsAsleep } from "@/features/data/data";
-import { refresh_cross } from "@/features/cross/cross";
+const BEAT_MS = 500;
 
 let flash = false;
-let mapInitialized = false;
-let mapLoopInterval: ReturnType<typeof setInterval> | null = null;
+let mapReady = false;
+let timer: ReturnType<typeof setInterval> | null = null;
 
 /** A cross that blinks, or detection boxes / their stand-in wavefronts. */
 function needsBeat(): boolean {
-  for (const eew of variable.data.eew) if (eew.status != 3) return true;
-  const box = variable.data.rts?.box;
-  return !!box && Object.keys(box).length > 0;
+  return variable.data.eew.some((eew) => eew.status !== 3) || Object.keys(variable.data.rts?.box ?? {}).length > 0;
 }
 
-function stopBeat(): void {
-  if (!mapLoopInterval) return;
-  clearInterval(mapLoopInterval);
-  mapLoopInterval = null;
-}
-
+/** One phase of the flash. With nothing left to flash, clear up and stop. */
 function beat(): void {
-  if (!needsBeat()) {
-    refresh_cross(false);
-    refresh_box(false);
-    stopBeat();
-    return;
-  }
-  flash = !flash;
-  refresh_cross(flash);
-  refresh_box(flash);
+  const active = needsBeat();
+  flash = active && !flash;
+  refreshCross(flash);
+  refreshBox(flash);
+  if (active || !timer) return;
+  clearInterval(timer);
+  timer = null;
 }
 
-/** Start the blink if something needs it. Idle, this timer does not run. */
+/** Start flashing if something needs it. Idle, this timer does not run. */
 function poke(): void {
-  if (!mapInitialized || mapLoopInterval || !needsBeat()) return;
-  flash = true;
-  refresh_cross(flash);
-  refresh_box(flash);
-  mapLoopInterval = setInterval(beat, 500);
+  if (!mapReady || timer || !needsBeat()) return;
+  flash = false;
+  beat();
+  timer = setInterval(beat, BEAT_MS);
+}
+
+/**
+ * 沒有資料事件可依賴，故仍需週期檢查；只有旗標改變時才發事件。
+ * 主視窗隱藏時 RTS 串流休眠，只在有測站觸發時才送資料——沒資料不代表斷線。
+ */
+function watchData(): void {
+  const error =
+    !inReplay() && !rtsAsleep() && realNow() - variable.cache.last_data_time > LAST_DATA_TIMEOUT_ERROR;
+  if (error === ui.internetError) return;
+  ui.internetError = error;
+  events.emit("InternetErrorChange", error);
 }
 
 export function initLoop(): void {
-  // 1s 斷線偵測（沒有資料事件可依賴，故仍需週期檢查）；只有旗標改變時才發事件。
-  // 主視窗隱藏時 RTS 串流休眠，只在有測站觸發時才送資料——沒資料不代表斷線。
-  setInterval(() => {
-    const err =
-      !inReplay() &&
-      !rtsAsleep() &&
-      realNow() - variable.cache.last_data_time > LAST_DATA_TIMEOUT_ERROR;
-    if (err !== ui.internetError) {
-      ui.internetError = err;
-      events.emit("InternetErrorChange", err);
-    }
-  }, 1000);
+  setInterval(watchData, 1000);
 
-  // 500ms 閃爍只在有十字或警戒框時跑。平時沒有東西要閃，計時器不啟動。
   events.on("MapLoad", () => {
-    if (mapInitialized) return;
-    mapInitialized = true;
+    mapReady = true;
     poke();
   });
   events.on("DataRts", poke);
