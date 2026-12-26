@@ -89,10 +89,6 @@ function showIntensity(ans: Ans<IntensityData>): void {
     if (!variable.cache.show_intensity) {
       return;
     }
-    const activeMap = variable.map;
-    if (!activeMap) {
-      return;
-    }
     variable.cache.show_intensity = false;
     events.emit("DataRts", {
       info: { type: variable.play_mode },
@@ -101,8 +97,9 @@ function showIntensity(ans: Ans<IntensityData>): void {
     variable.cache.bounds.intensity = [];
     // 使用者未手動鎖定地圖時，重新聚焦到剩餘範圍（對應舊版 !getLock() → focus()）。
     if (!isAutoFocusLocked()) focus();
-    activeMap.setPaintProperty("rts-layer", "circle-opacity", 1);
-    (activeMap.getSource("intensity-markers-geojson") as GeoJSONSource | undefined)?.setData(
+    const activeMap = variable.map;
+    activeMap?.setPaintProperty("rts-layer", "circle-opacity", 1);
+    (activeMap?.getSource("intensity-markers-geojson") as GeoJSONSource | undefined)?.setData(
       EMPTY_COLLECTION,
     );
     drawEewArea();
