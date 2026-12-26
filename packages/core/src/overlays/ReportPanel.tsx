@@ -64,8 +64,10 @@ export function ReportPanel() {
 
 function SurveyCard({ time, int }: { time: number; int: number }) {
   return (
-    <div className="legacy-report-card legacy-report-featured is-survey">
-      <FeaturedContent int={int} titleClass="truncate" title="震源調查中" time={time} />
+    <div className="legacy-report-slot">
+      <div className="legacy-report-card legacy-report-featured is-survey">
+        <FeaturedContent int={int} titleClass="truncate" title="震源調查中" time={time} />
+      </div>
     </div>
   );
 }
@@ -155,25 +157,20 @@ function CompactReportRow({ report }: { report: ReportListItem }) {
   );
 }
 
-/** A report's card: it flashes while that report is replayed, ripples when pressed, and offers its actions on hover. */
+/** A report's card: a frame flashes round it while that report is replayed, it ripples when pressed, and offers its actions on hover. */
 function ReportCard({ report, className, children }: { report: ReportListItem; className: string; children: ReactNode }) {
   return (
-    <div
-      className={cn(
-        "legacy-report-card",
-        className,
-        getActiveReplayReportId() === report.id && "legacy-report-flashing",
-      )}
-      onPointerDown={setRippleOrigin}
-    >
-      {children}
-      <div className="legacy-report-actions">
-        <button type="button" onClick={() => openReportUrl(report)}>
-          {report.trem ? "檢知" : "報告"}
-        </button>
-        <button type="button" onClick={() => replayReport(report)}>
-          重播
-        </button>
+    <div className={cn("legacy-report-slot", getActiveReplayReportId() === report.id && "is-replayed")}>
+      <div className={cn("legacy-report-card", className)} onPointerDown={setRippleOrigin}>
+        {children}
+        <div className="legacy-report-actions">
+          <button type="button" onClick={() => openReportUrl(report)}>
+            {report.trem ? "檢知" : "報告"}
+          </button>
+          <button type="button" onClick={() => replayReport(report)}>
+            重播
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -75,16 +75,21 @@
   box-sizing: border-box;
 }
 
+/* The place of one card; what is drawn around the card, which clips itself, goes here. */
+.legacy-report-slot {
+  position: relative;
+  margin-bottom: 4px;
+  border-radius: 15px;
+}
+
 .legacy-report-card {
   position: relative;
   display: flex;
-  margin-bottom: 4px;
-  flex-shrink: 0;
   overflow: hidden;
   color: var(--light);
   cursor: pointer;
   border: 1px solid #ffffff38;
-  border-radius: 15px;
+  border-radius: inherit;
   background: #292929;
   transition: background-color 0.4s ease;
 }
@@ -156,17 +161,26 @@
   background: #252424;
 }
 
-.legacy-report-flashing {
+/* The report being replayed. The frame itself stays put and only its opacity
+   moves, which the compositor does alone: animating the shadow repainted the
+   list sixty times a second for as long as the replay ran. */
+.legacy-report-slot.is-replayed::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 3px var(--warning);
+  content: "";
+  pointer-events: none;
   animation: legacy-report-flash 1.5s infinite;
 }
 
 @keyframes legacy-report-flash {
   0%,
   100% {
-    box-shadow: 0 0 0 3px transparent;
+    opacity: 0;
   }
   50% {
-    box-shadow: 0 0 0 3px var(--warning);
+    opacity: 1;
   }
 }
 
