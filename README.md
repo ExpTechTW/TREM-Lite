@@ -15,7 +15,7 @@
 
 ## TREM-Lite 是什麼
 
-TREM（Taiwan Real-time Earthquake Monitoring，臺灣即時地震監測）是臺灣本土團隊 [ExpTech Studio](https://exptech.dev/) 開發的開源地震監測軟體，在地圖上即時顯示各地震度，並在地震發生的第一時間收到各管道發布的強震即時警報。
+TREM（Taiwan Real-time Earthquake Monitoring，臺灣即時地震監測）是臺灣本土團隊 [ExpTech Studio](https://exptech.dev/) 開發的開源地震監測軟體，在地圖上即時顯示各地震度，並在地震發生的第一時間收到中央氣象署發布的強震即時警報。
 
 地震發生時，地震波從震央傳到你所在的位置需要數秒到數十秒。強震即時警報就是在這段時間差裡送出通知 —— 讓你在搖晃抵達之前，還有時間趴下、掩護、穩住。
 
@@ -23,14 +23,15 @@ TREM（Taiwan Real-time Earthquake Monitoring，臺灣即時地震監測）是�
 
 | | |
 |---|---|
-| **即時震度** | 地圖上即時顯示 TREM-Net 測站的震度，每秒更新 |
-| **強震即時警報** | 中央氣象署與 TREM 的地震速報，含所在地的預估震度與 P 波、S 波的傳播範圍 |
-| **地震報告** | 中央氣象署最新的地震報告與各地震度，可以重播 |
-| **長週期地震動** | 長週期地震動階級的即時資訊 |
-| **語音與音效** | 速報、震度與報告的語音播報和提示音。音效在原生程序播放，OBS 視窗擷取不受影響 |
-| **通知與子母畫面** | 主視窗隱藏時，以系統通知和子母畫面小視窗提醒。子母畫面可在設定的「警報」裡關閉 |
-| **常駐系統匣** | 關閉視窗後持續監測，也可以隨開機在背景啟動 |
-| **自動更新** | 在背景下載新版本，下次啟動時套用，不會打斷正在使用的視窗 |
+| **即時震度** | 地圖上即時顯示 TREM-Net 測站的震度，每秒更新約兩次 |
+| **地震檢知** | 測站偵測到搖晃時，在地圖上標出範圍並發出提示音 |
+| **強震即時警報** | 中央氣象署的強震即時警報，含 P 波、S 波的傳播範圍、預估最大震度與各鄉鎮的預估震度 |
+| **震度速報** | 地震後由 TREM-Net 測得的各鄉鎮震度，直接疊在地圖上 |
+| **地震報告** | 中央氣象署最新的地震報告與各地震度，可以重播當時的測站、警報與震度 |
+| **語音與音效** | 警報、震度與報告的提示音和語音播報。桌面版的音效在原生程序播放，OBS 視窗擷取不受影響 |
+| **通知與子母畫面** | 有事件時發出系統通知，並把主視窗叫回前景；主視窗隱藏時也可以改用子母畫面小視窗提醒。都能在設定的「警報」裡調整 |
+| **常駐系統匣** | 關閉視窗後持續監測。預設會隨開機在背景啟動，可在設定的「一般」裡關閉 |
+| **自動更新** | 在背景下載新版本，沒有地震時才自動重新啟動完成更新，不會打斷監測；也可以改成自己決定何時重新啟動 |
 
 ## 下載
 
@@ -48,7 +49,7 @@ Linux 在下載的資料夾執行 `sudo apt install ./<檔名>.deb`，需要的�
 
 結尾是 `.sig` 或 `.app.tar.gz` 的檔案是自動更新用的，不需要下載。
 
-不想安裝的話，可以直接用 **[網頁版](https://exptechtw.github.io/TREM-Lite/)**。網頁版有地圖、即時震度、強震即時警報、地震報告和語音播報；音效、系統通知、子母畫面、系統匣常駐與自動更新只有桌面版提供。
+不想安裝的話，可以直接用 **[網頁版](https://exptechtw.github.io/TREM-Lite/)**。網頁版有地圖、即時震度、強震即時警報、地震報告、音效、語音播報和設定；系統通知、子母畫面與系統匣常駐只有桌面版提供。
 
 ### 版本命名
 
@@ -57,7 +58,7 @@ Linux 在下載的資料夾執行 `sudo apt install ./<檔名>.deb`，需要的�
 | **正式版** | `26.2` | 手動發布，會透過自動更新推送給所有使用者 |
 | **測試版（快照）** | `26w39a` | 推上 `main` 的變更裡有使用者看得到的修改時自動發布，標示為 Pre-release |
 
-快照以「年份 + 週次 + 當週序號」命名，**不會**透過自動更新推送給正式版使用者 —— 想搶先試用新功能，請到 [Releases](https://github.com/ExpTechTW/TREM-Lite/releases) 手動下載。
+快照以「年份 + 週次 + 當週序號」命名，**不會**透過自動更新推送給正式版使用者。想搶先試用新功能，請到 [Releases](https://github.com/ExpTechTW/TREM-Lite/releases) 手動下載一次，之後會自動更新到最新的快照；想回到正式版，下載正式版重新安裝即可。
 
 ## 資料來源
 
@@ -88,22 +89,26 @@ git config core.hooksPath .githooks   # 啟用 commit 規則檢查
 | 建置桌面版 | `bun run build` |
 | 建置網頁版 | `bun run build:web` |
 | 型別檢查 | `bun run typecheck` |
-| Lint | `bun run lint` |
-| 單元測試 | `bun run test` |
+| Lint（會直接修正檔案） | `bun run lint` |
+| 前端單元測試 | `bun run test` |
 | Rust 測試 | `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml` |
 | 重新產生 `.bin` 資料 | `bun tool/data/encode-data.mjs` |
 
 | 目錄 | 內容 |
 |---|---|
 | `packages/core` | 桌面版與網頁版共用的前端：React、MapLibre、地震資料處理 |
-| `apps/desktop` | Tauri 桌面版。Rust 負責音效、HTTP 代理與快取、自動更新、設定與視窗 |
+| `apps/desktop` | Tauri v2 桌面版。Rust 負責音效、HTTP 代理與快取、預估震度、自動更新、設定與視窗 |
 | `apps/web` | 網頁版（GitHub Pages） |
-| `tool/check`、`tool/release` | commit 規則檢查、版本號與發布說明的產生 |
-| `tool/data`、`tool/dev` | `.bin` 資料編碼、對著開發伺服器截圖與除錯的腳本 |
-| `archive/` | 不再使用的程式碼。`archive/legacy/` 是舊版 Electron 原始碼，僅作為移植參照，不再修改 |
+| `tool/` | commit 檢查、版本與發布、資料編碼、開發用的截圖與除錯腳本 |
+| `docs/` | 開發文件 |
+| `archive/` | 不再使用的程式碼。`archive/legacy/` 是 3.x 以前的 Electron 原始碼，僅供參照，不再修改 |
 
-> [!NOTE]
-> TREM-Lite v4 已從 Electron 遷移到 **Bun + Tauri v2 + Vite + React**。所有 HTTP 請求都經過 Rust 代理，統一處理 ETag 與 gzip；音效改由 Rust（rodio）在原生程序播放。
+| 文件 | 內容 |
+|---|---|
+| [架構](docs/architecture.md) | 資料怎麼流動、各模組負責什麼、新程式碼該放哪裡 |
+| [驗證](docs/testing.md) | 提交前要跑什麼、哪些 CI 不會幫你檢查 |
+| [版本與發布](docs/release.md) | 版本號怎麼來、怎麼發正式版、發布失敗怎麼處理 |
+| [Commit 規則](commit.md) | 訊息格式、更新日誌條目、提交邊界 |
 
 ## 貢獻
 
