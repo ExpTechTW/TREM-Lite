@@ -100,7 +100,7 @@ fn towns() -> &'static Vec<Town> {
 }
 
 /// Not `f64::to_radians`, which multiplies by a rounded π/180 and can differ in
-/// the last bit: domain/utils.ts computes it this way.
+/// the last bit: domain/distance.ts computes it this way.
 fn radians(deg: f64) -> f64 {
     deg * PI / 180.0
 }
@@ -109,7 +109,7 @@ fn radians(deg: f64) -> f64 {
 /// sine and cosine of latitude and its longitude, all in radians.
 fn distance(sin_a: f64, cos_a: f64, lng_a: f64, sin_b: f64, cos_b: f64, lng_b: f64) -> f64 {
     // Identical points round this to just over 1, and acos of that is NaN.
-    // Capped at 1, the distance is 0 — the same cap as domain/utils.ts.
+    // Capped at 1, the distance is 0 — the same cap as domain/distance.ts.
     let cos = sin_a * sin_b + cos_a * cos_b * (lng_a - lng_b).cos();
     cos.min(1.0).acos() * 6371.008
 }

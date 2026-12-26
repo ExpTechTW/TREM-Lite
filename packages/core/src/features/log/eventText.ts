@@ -1,5 +1,5 @@
 /** 事件的內容寫成日誌裡的一段文字。 */
-import { search_loc_name } from "@/domain/utils";
+import { townOf } from "@/domain/towns";
 import { INTENSITY_LIST } from "@/lib/constants";
 import type { EewData, ReportListItem } from "@/lib/types";
 
@@ -46,7 +46,7 @@ export function areas(area: Record<number, number[]> | undefined): string {
   const top = area[levels[0]]
     .slice(0, 12)
     .map((code) => {
-      const place = search_loc_name(code);
+      const place = townOf(code);
       return place ? `${place.city}${place.town}` : String(code);
     })
     .join("、");

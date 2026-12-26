@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from "react-dom";
 import { ChevronRight } from "lucide-react";
 
-import { townOf, type CityStations, type TownStations } from "./stations";
+import { listedUnder, type CityStations, type TownStations } from "./stations";
 
 /** Where the menu sits, measured from the field as it opens. */
 export interface Place {
@@ -37,7 +37,7 @@ export function StationMenu({
   onPick: (id: string) => void;
   onClose: (refocus: boolean) => void;
 }) {
-  const here = townOf(tree, value);
+  const here = listedUnder(tree, value);
   const [city, setCity] = useState(here?.city ?? null);
   const [town, setTown] = useState(here && here.ids.length > 1 ? here.town : null);
   const menu = useRef<HTMLDivElement>(null);

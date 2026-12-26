@@ -2,7 +2,7 @@
  * DataRts 的日誌。一秒兩筆，逐筆記會淹沒其他內容：觸發的測站或最大震度、最大
  * 加速度改變時記一行，另外每分鐘記一行摘要。
  */
-import { search_loc_name } from "@/domain/utils";
+import { townOf } from "@/domain/towns";
 import { createLogger } from "@/lib/logger";
 import type { RtsData, RtsStation } from "@/lib/types";
 import { variable } from "@/lib/variable";
@@ -22,7 +22,7 @@ let lastKey = "";
 /** 測站代碼 → 所在鄉鎮。 */
 function stationPlace(id: string): string {
   const code = variable.station?.[id]?.info.at(-1)?.code;
-  const place = code ? search_loc_name(code) : null;
+  const place = code ? townOf(code) : null;
   return place ? `${place.city}${place.town}` : "?";
 }
 

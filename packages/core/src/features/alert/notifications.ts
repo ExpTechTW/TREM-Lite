@@ -5,9 +5,10 @@ import {
   sendNotification,
 } from "@tauri-apps/plugin-notification";
 
-import { formatTimestamp, int_to_string } from "@/domain/utils";
+import { levelName } from "@/domain/intensity";
 import { inTauri } from "@/lib/env";
 import { events } from "@/lib/events";
+import { formatClock } from "@/lib/format";
 import { createLogger } from "@/lib/logger";
 import type { EewData, ReportListItem } from "@/lib/types";
 import { variable } from "@/lib/variable";
@@ -66,7 +67,7 @@ export function initNotifications(): void {
     const kind = data.status === 1 ? "🚨 緊急地震速報" : "⚠️ 地震速報";
     void sendDesktopNotification(
       `${kind} ${data.serial}報`,
-      `${formatTimestamp(data.eq.time)} 最大預估 ${int_to_string(data.eq.max)}\n${data.eq.loc} M${data.eq.mag} ${data.eq.depth}km`,
+      `${formatClock(data.eq.time)} 最大預估 ${levelName(data.eq.max)}\n${data.eq.loc} M${data.eq.mag} ${data.eq.depth}km`,
     );
   };
 
@@ -75,7 +76,7 @@ export function initNotifications(): void {
   events.on("EewCancel", ({ data }) => {
     void sendDesktopNotification(
       `⚠️ 地震速報 ${data.serial}報（取消）`,
-      `${formatTimestamp(data.eq.time)} 最大預估不明\n${data.eq.loc}`,
+      `${formatClock(data.eq.time)} 最大預估不明\n${data.eq.loc}`,
     );
   });
 
@@ -89,7 +90,7 @@ export function initNotifications(): void {
     const label = id.includes("000") ? "小區域有感地震" : id;
     void sendDesktopNotification(
       `🔔 ${update ? "地震報告更新" : "地震報告"} [${label}]`,
-      `${formatTimestamp(data.time)} ${data.loc} M${data.mag.toFixed(1)}，${maximum.county}最大震度${int_to_string(maximum.intensity)}。`,
+      `${formatClock(data.time)} ${data.loc} M${data.mag.toFixed(1)}，${maximum.county}最大震度${levelName(maximum.intensity)}。`,
     );
   });
 
@@ -97,8 +98,8 @@ export function initNotifications(): void {
     if (variable.cache.intensity.max >= data.max) return;
     const level = Math.max(0, ...Object.keys(data.area).map(Number));
     void sendDesktopNotification(
-      `📨 震度速報 [${formatTimestamp(data.id)}]`,
-      `震度${int_to_string(level)} ${citiesOf(data.area[level]).join("、")}`,
+      `📨 震度速報 [${formatClock(data.id)}]`,
+      `震度${levelName(level)} ${citiesOf(data.area[level]).join("、")}`,
     );
   };
   events.on("IntensityRelease", ({ data }) => intensityNotice(data));

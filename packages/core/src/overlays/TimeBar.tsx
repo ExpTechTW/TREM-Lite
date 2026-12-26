@@ -1,7 +1,7 @@
 import { LIGHT_TEXT } from "@/components/sharedStyles";
-import { formatTime } from "@/domain/utils";
 import { streamStatus } from "@/features/data/streamStatus";
 import { restartForUpdate } from "@/features/update/update";
+import { formatTime } from "@/lib/format";
 import { now } from "@/lib/ntp";
 import { ui } from "@/lib/variable.ui";
 import { variable } from "@/lib/variable";

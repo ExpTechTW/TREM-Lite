@@ -69,7 +69,7 @@ if (previewState === "trigger") {
   ui.unstable = true;
 }
 
-// a few realtime intensity rows (region codes that resolve via search_loc_name)
+// a few realtime intensity rows (region codes that resolve via townOf)
 variable.data.rts = {
   station: {},
   box: {},

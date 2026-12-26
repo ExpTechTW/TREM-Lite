@@ -1,4 +1,4 @@
-import { search_loc_name } from "@/domain/utils";
+import { townOf } from "@/domain/towns";
 import { boxOf } from "@/features/box/polygons";
 import { variable } from "@/lib/variable";
 
@@ -10,5 +10,5 @@ export const lookups: RtsV1Lookups = {
   // each alerting station of each frame.
   station: (id) => variable.station?.[id]?.info.at(-1) || null,
   boxOf,
-  townOf: search_loc_name,
+  townOf,
 };

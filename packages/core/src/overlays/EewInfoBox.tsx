@@ -1,6 +1,6 @@
 import { IntensityBadge } from "@/components/IntensityBadge";
-import { formatTime } from "@/domain/utils";
 import { useRerenderIf } from "@/hooks/useTremEvent";
+import { formatTime } from "@/lib/format";
 import type { EewDisplay, RtsTriggerDisplay } from "@/lib/variable.ui";
 import { ui } from "@/lib/variable.ui";
 import { cn } from "@/lib/utils";

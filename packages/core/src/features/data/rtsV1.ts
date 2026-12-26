@@ -29,7 +29,7 @@
  * after its origin, as `eq`: [[lat, lon, depth km, origin unix s], …]. It is
  * passed on as is; box.ts draws their wavefronts in place of the boxes.
  */
-import { intensity_float_to_int } from "@/domain/utils";
+import { levelOf } from "@/domain/intensity";
 import type { RtsData, RtsEq, RtsStation } from "@/lib/types";
 
 export interface RtsV1 {
@@ -81,7 +81,7 @@ export function readRtsV1(payload: RtsV1, lookups: RtsV1Lookups): RtsData | null
 
     const at = lookups.station(id);
     if (!at) continue;
-    const level = intensity_float_to_int(s.i);
+    const level = levelOf(s.i);
     const boxId = lookups.boxOf(at.lon, at.lat);
     if (boxId !== null && (box[boxId] ?? -1) < level) box[boxId] = level;
 

@@ -1,8 +1,9 @@
 /** zh-TW speech announcements corresponding to the legacy speak-tts wiring. */
-import { extractLocation, int_to_string } from "@/domain/utils";
+import { levelName } from "@/domain/intensity";
 import { INTENSITY_LIST } from "@/lib/constants";
 import { getConfig } from "@/lib/config";
 import { events } from "@/lib/events";
+import { extractLocation } from "@/lib/format";
 import { createLogger } from "@/lib/logger";
 import type { ReportListItem } from "@/lib/types";
 import { variable } from "@/lib/variable";
@@ -106,13 +107,13 @@ function announceReport(data: ReportListItem, update: boolean, onEnd?: () => voi
   const summary = [
     update ? "地震報告更新" : "地震報告",
     chineseTime(data.time),
-    `發生最大震度 ${int_to_string(maximum)} 地震`,
+    `發生最大震度 ${levelName(maximum)} 地震`,
     `震央位於 ${extractLocation(data.loc)}`,
     `震央深度為 ${data.depth}公里`,
     `地震規模為 ${data.mag.toFixed(1)}`,
   ].join("，");
 
-  const levels = describeLevels(stations, 9, (intensity) => `震度 ${int_to_string(intensity)}`);
+  const levels = describeLevels(stations, 9, (intensity) => `震度 ${levelName(intensity)}`);
   speak(pronunciation(summary + levels), false, onEnd);
 }
 

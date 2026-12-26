@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { StationMenu, type Place } from "./StationMenu";
-import { townOf, type CityStations } from "./stations";
+import { listedUnder, type CityStations } from "./stations";
 
 /** Between the field and the menu, and between the menu and the screen's edge. */
 const GAP = 6;
@@ -47,7 +47,7 @@ export function StationPicker({
     );
   }
 
-  const here = townOf(tree, value);
+  const here = listedUnder(tree, value);
   const path = here ? [here.city, here.town, ...(here.ids.length > 1 ? [value] : [])] : [];
   const close = (refocus: boolean) => {
     setPlace(null);

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { region, regionReady } from "@/domain/region";
-import { search_loc_name } from "@/domain/utils";
+import { townOf } from "@/domain/towns";
 import { STATION_CACHE_KEY } from "@/features/data/resource";
 import type { Station } from "@/lib/types";
 
@@ -30,7 +30,7 @@ export function useStationTree(chosen: string): CityStations[] {
 }
 
 /** The city and town a station is listed under, with the stations beside it. */
-export function townOf(tree: CityStations[], id: string): (TownStations & { city: string }) | null {
+export function listedUnder(tree: CityStations[], id: string): (TownStations & { city: string }) | null {
   for (const { city, towns } of tree) {
     const town = towns.find((t) => t.ids.includes(id));
     if (town) return { city, ...town };
@@ -57,7 +57,7 @@ function stationsByPlace(stations: Record<string, Station>, chosen: string): Cit
   for (const [id, s] of Object.entries(stations)) {
     if (s.work === false && id !== chosen) continue;
     const code = s.info.at(-1)?.code;
-    const place = code ? search_loc_name(code) : null;
+    const place = code ? townOf(code) : null;
     if (!place) continue;
     const key = `${place.city}|${place.town}`;
     const ids = byTown.get(key);

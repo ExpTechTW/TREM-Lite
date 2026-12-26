@@ -74,7 +74,7 @@ mock.module("@/lib/logger", () => ({
 }));
 mock.module("@/lib/ntp", () => ({ realNow: () => Date.now(), now: () => Date.now(), adoptServerTime: () => {} }));
 mock.module("@/lib/perf", () => ({ mark: () => {} }));
-mock.module("@/domain/utils", () => ({ search_loc_name: () => null, intensity_float_to_int: (i: number) => Math.round(i) }));
+mock.module("@/domain/towns", () => ({ townOf: () => null }));
 mock.module("@/features/box/polygons", () => ({ boxOf: () => null }));
 mock.module("@/lib/variable", () => ({ variable: { station: {} } }));
 

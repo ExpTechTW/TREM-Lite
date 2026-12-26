@@ -1,7 +1,6 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 
 import { IntensityBadge } from "@/components/IntensityBadge";
-import { extractLocation, formatReportTime } from "@/domain/utils";
 import { useRerenderOn } from "@/hooks/useTremEvent";
 import {
   getActiveReplayReportId,
@@ -9,6 +8,7 @@ import {
   openReportUrl,
   replayReport,
 } from "@/features/report/report";
+import { extractLocation, formatReportTime } from "@/lib/format";
 import type { ReportListItem } from "@/lib/types";
 import { variable } from "@/lib/variable";
 import { cn } from "@/lib/utils";

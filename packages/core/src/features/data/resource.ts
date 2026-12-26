@@ -7,7 +7,7 @@
 //   This is `variable.legacyStation`.
 //
 // The two share no ids, so neither can stand in for the other.
-import { distance } from "@/domain/utils";
+import { distance } from "@/domain/distance";
 import { getConfig, writeConfig } from "@/lib/config";
 import { HTTP_TIMEOUT } from "@/lib/constants";
 import { API_1, HOST } from "@/lib/endpoints";
