@@ -1,6 +1,6 @@
 /**
  * Desktop backend — hands every buffered request to the Rust proxy
- * (`apps/desktop/src-tauri/src/http_proxy.rs`), which owns ETag revalidation,
+ * (`apps/desktop/src-tauri/src/http/`), which owns ETag revalidation,
  * forced gzip and the 250 MB SQLite LRU.
  *
  * SSE stays on `tauri-plugin-http`'s streaming `fetch`: a command returns one

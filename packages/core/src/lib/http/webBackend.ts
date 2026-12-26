@@ -129,7 +129,7 @@ async function attempt(r: Route, options: HttpOptions): Promise<Response> {
   }
 }
 
-/** Tries per request, the first included — the proxy's rule (http_proxy.rs). */
+/** Tries per request, the first included — the proxy's rule (src-tauri/src/http). */
 const MAX_ATTEMPTS = 3;
 /** The first backoff; each retry on the same node waits twice the last. */
 const BACKOFF_BASE_MS = 300;

@@ -2,7 +2,7 @@
  * The ExpTech services, by their DNS-balanced names — the only names the app
  * writes, and never the ones contacted. The HTTP layer sends each request to a
  * healthy regional node of the same service instead: the Rust proxy on
- * desktop (`apps/desktop/src-tauri/src/endpoints.rs`), `lib/http/regions.ts`
+ * desktop (`apps/desktop/src-tauri/src/http/endpoints.rs`), `lib/http/regions.ts`
  * on the web. Letting DNS pick the region per lookup is what once caused the
  * "phantom drift" between two regions' report sets.
  */

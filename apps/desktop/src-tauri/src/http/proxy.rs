@@ -12,11 +12,11 @@
 //! * **Freshness** — while a stored copy is younger than the server's
 //!   `max-age`, or the caller's `max_age_ms` for content it knows does not
 //!   change, it is served without asking the server at all.
-//! * **LRU persistence** — see [`crate::http_cache`].
+//! * **LRU persistence** — see [`super::cache`].
 //! * **Stale-on-error** — if the network fails outright but we hold a cached
 //!   body, the app gets the stale copy rather than nothing.
 //! * **Regional routing** — a DNS-balanced ExpTech name is sent to its pool's
-//!   healthy regional node instead (see [`crate::endpoints`]).
+//!   healthy regional node instead (see [`super::endpoints`]).
 //! * **Retries** — no answer, a 5xx or a 429 is tried again, up to
 //!   [`MAX_ATTEMPTS`] times within the caller's timeout: at once on another
 //!   healthy node when there is one, else after an exponential backoff.
@@ -46,9 +46,9 @@ use tauri::{Manager, State};
 use tauri_plugin_http::reqwest;
 use tokio::sync::{OnceCell, Semaphore};
 
-use crate::endpoints::{Endpoints, Target};
+use super::cache::{gunzip, now_ms, CacheEntry, HttpCache, StoredResponse};
+use super::endpoints::{Endpoints, Target};
 use crate::logging::{fmt_bytes, fmt_dur};
-use crate::http_cache::{gunzip, now_ms, CacheEntry, HttpCache, StoredResponse};
 
 /// Hosts the proxy is willing to talk to. This command bypasses the
 /// `http:default` scope in `capabilities/default.json`, so the allowlist is
@@ -126,7 +126,7 @@ struct ProxyMeta<'a> {
 pub struct ProxyState {
     client: reqwest::Client,
     /// The cache is internally concurrent (reader pool + writer thread), so it
-    /// needs no outer lock — see [`crate::http_cache`]. Reads still run on the
+    /// needs no outer lock — see [`super::cache`]. Reads still run on the
     /// blocking pool because a pooled SQLite query and the gzip round trip are
     /// synchronous work that must not sit on a tokio worker: doing so once
     /// starved the executor badly enough to delay map-ready by 30 s.

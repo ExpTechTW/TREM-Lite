@@ -1,4 +1,4 @@
-//! SQLite-backed HTTP validator/body cache for `http_proxy`.
+//! SQLite-backed HTTP validator/body cache for the proxy.
 //!
 //! # Concurrency model
 //!

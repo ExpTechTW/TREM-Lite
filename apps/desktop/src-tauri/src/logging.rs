@@ -109,12 +109,19 @@ fn push_line(
     );
 }
 
-/// 本程式的模組路徑去掉 crate 名；自訂 target（`log::info!(target: "app", …)`）照舊。
+/// 本程式的模組路徑寫成 crate 底下第一層的模組名：一個模組拆成資料夾，日誌裡還是
+/// 同一個名字。自訂 target（`log::info!(target: "app", …)`）照舊。
 fn short_target(target: &str) -> &str {
-    match target.strip_prefix(CRATE) {
-        Some("") => "app",
-        Some(rest) => rest.trim_start_matches("::"),
-        None => target,
+    let Some(path) = target.strip_prefix(CRATE) else {
+        return target;
+    };
+    let path = path.trim_start_matches("::");
+    match path.split_once("::").map_or(path, |(top, _)| top) {
+        "" => "app",
+        // 收進 `http/` 之前是兩個模組，日誌沿用那兩個名字；`http` 是前端的模組名。
+        "http" if path == "http::endpoints" => "endpoints",
+        "http" => "http_proxy",
+        top => top,
     }
 }
 
@@ -531,12 +538,24 @@ mod tests {
 
     #[test]
     fn targets_drop_the_crate_name_and_keep_custom_ones() {
-        assert_eq!(short_target("trem_lite_lib::http_proxy"), "http_proxy");
+        assert_eq!(short_target("trem_lite_lib::updater"), "updater");
         assert_eq!(short_target("trem_lite_lib"), "app");
         assert_eq!(short_target("panic"), "panic");
         assert_eq!(short_target("reqwest::connect"), "reqwest::connect");
         assert!(is_ours("trem_lite_lib::audio") && is_ours("sse"));
         assert!(!is_ours("reqwest::connect"));
+    }
+
+    #[test]
+    fn a_module_split_into_files_keeps_its_label() {
+        for (path, label) in [
+            ("http", "http_proxy"),
+            ("http::proxy", "http_proxy"),
+            ("http::endpoints", "endpoints"),
+            ("audio::engine", "audio"),
+        ] {
+            assert_eq!(short_target(&format!("{CRATE}::{path}")), label);
+        }
     }
 
     #[test]

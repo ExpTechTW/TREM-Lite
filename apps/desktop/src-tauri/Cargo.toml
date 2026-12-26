@@ -18,7 +18,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
-# `gzip` is required: the HTTP proxy (http_proxy.rs) forces `Accept-Encoding:
+# `gzip` is required: the HTTP proxy (src/http) forces `Accept-Encoding:
 # gzip` on every outbound request and relies on reqwest's transparent decoding.
 # We re-use the plugin's re-exported reqwest so the TLS backend and the crate
 # version stay in lockstep with the plugin's own client.
@@ -50,8 +50,8 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 flate2 = "1"
 
 # The timer between update checks (src/updater.rs) and between endpoint probes
-# (src/endpoints.rs); the HTTP proxy's per-host gates and single flight
-# (src/http_proxy.rs). Already in the tree through tauri.
+# (src/http/endpoints.rs); the HTTP proxy's per-host gates and single flight
+# (src/http). Already in the tree through tauri.
 tokio = { version = "1", features = ["time", "sync"] }
 # Checks the downloaded intensity model (ml_intensity.rs). Already in the tree.
 sha2 = "0.10"

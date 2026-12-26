@@ -1,9 +1,7 @@
 mod audio;
 mod awake;
 mod config;
-mod endpoints;
-mod http_cache;
-mod http_proxy;
+mod http;
 mod logging;
 mod math;
 mod ml_intensity;
@@ -28,7 +26,7 @@ mod version;
 mod window;
 
 use audio::AudioEngine;
-use http_proxy::ProxyState;
+use http::proxy::ProxyState;
 #[cfg(desktop)]
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
@@ -209,9 +207,9 @@ pub fn run() {
             config::config_get,
             config::config_set,
             config::config_reset,
-            http_proxy::http_request,
-            http_proxy::http_resolve,
-            http_proxy::http_report,
+            http::proxy::http_request,
+            http::proxy::http_resolve,
+            http::proxy::http_report,
             math::eew_area_intensity,
             ntp::ntp_sync,
             updater::update_check,
