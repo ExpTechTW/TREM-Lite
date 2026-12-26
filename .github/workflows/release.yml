@@ -1,6 +1,6 @@
 name: Release
 
-# Two kinds of build, one pipeline — the naming scheme is in commit.md.
+# Two kinds of build, one pipeline — the naming scheme is in docs/release.md.
 #
 #   push to main   a snapshot: `26w39a`, published as a PRE-release once every
 #                  target is in — when it has something to say. A push whose
