@@ -183,6 +183,30 @@ jobs:
           git tag "$TAG" "$GITHUB_SHA"
           git push origin "refs/tags/$TAG"
 
+  # What ci.yml checks, run here too: ci.yml is another workflow, which this one
+  # cannot wait for, and a snapshot updates installed copies by itself. Beside
+  # the builds rather than before them — they take far less time, so waiting for
+  # them in `publish` costs nothing.
+  test-core:
+    needs: version
+    if: needs.version.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/check-core
+
+  test-rust:
+    needs: version
+    if: needs.version.outputs.skip != 'true'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/check-rust
+
   build:
     needs: version
     # A duplicate run of a commit already released, or a push with no changelog
@@ -307,16 +331,24 @@ jobs:
           includeUpdaterJson: false
           args: ${{ matrix.args }}
 
-  # Finish the draft, once, after every target has uploaded: friendly asset
-  # names, the release note, and — for a snapshot — publication.
+  # Finish the draft, once, after every target has uploaded and the tests have
+  # passed: friendly asset names, the release note, and — for a snapshot —
+  # publication.
   publish:
-    needs: [version, build]
+    needs: [version, test-core, test-rust, build]
     # Once started, finished, even if a newer push cancels the run: a cancel
     # re-checks a running job's `if`, and `!failure()` holds for a cancelled
     # run. Cut short, it could leave a snapshot published but never checked,
     # fed to the update channel or announced. It takes a minute or two; the
     # builds before it, which is where a newer push cancels, take ten.
-    if: ${{ !failure() && needs.build.result == 'success' }}
+    #
+    # Each result by name: `!failure()` alone lets a cancelled job through, as
+    # when GitHub has no runner for it.
+    if: >-
+      ${{ !failure()
+      && needs.test-core.result == 'success'
+      && needs.test-rust.result == 'success'
+      && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -535,14 +567,14 @@ jobs:
           python3 tool/release/discord.py "$TAG" ||
             echo "::warning::Discord announcement failed — the release itself is fine"
 
-  # A snapshot that fails anywhere — a build, the rename, the note, the check
-  # after publishing — or that a newer push cancels, is deleted rather than
-  # left incomplete, tag and all, and the next snapshot reuses its name.
+  # A snapshot that fails anywhere — a test, a build, the rename, the note, the
+  # check after publishing — or that a newer push cancels, is deleted rather
+  # than left incomplete, tag and all, and the next snapshot reuses its name.
   #
   # A release is never touched: a human pushed its tag, and a human decides
   # what happens to its draft.
   discard:
-    needs: [version, build, publish]
+    needs: [version, test-core, test-rust, build, publish]
     # `version` must have succeeded: it created the draft this deletes, so its
     # success is what proves the id names this run's release.
     if: >-

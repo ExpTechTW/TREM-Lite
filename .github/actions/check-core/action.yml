@@ -1,0 +1,56 @@
+name: Check the frontend
+description: Types, lint, unit tests, encoded data and the web build, for a checked-out tree
+
+# Shared by ci.yml's `check` and release.yml's `test-core`, so a snapshot is held
+# to exactly what a pull request is.
+runs:
+  using: composite
+  steps:
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: latest
+
+    - name: Cache Bun dependencies
+      uses: actions/cache@v5
+      with:
+        path: ~/.bun/install/cache
+        key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+        restore-keys: |
+          ${{ runner.os }}-bun-
+
+    - name: Install dependencies
+      shell: bash
+      run: bun install
+
+    - name: Typecheck (core)
+      shell: bash
+      run: bun run --filter @trem/core typecheck
+
+    # Not `bun run lint`: that one fixes what it finds, and here a finding has
+    # to fail.
+    - name: Lint (core)
+      shell: bash
+      working-directory: packages/core
+      run: bunx eslint "src/**/*.{ts,tsx}"
+
+    - name: Unit tests (core)
+      shell: bash
+      run: bun run test
+
+    # The .bin files are generated from the .json beside them, and both the app
+    # and the Rust side read only the .bin. Edit a .json without re-encoding and
+    # the change never reaches anyone — which is how a region-code fix shipped
+    # in two snapshots without taking effect.
+    - name: Encoded data is up to date
+      shell: bash
+      run: |
+        bun tool/data/encode-data.mjs
+        git diff --exit-code -- 'packages/core/src/data/*.bin' || {
+          echo "::error::a .bin is stale — run: bun tool/data/encode-data.mjs, and commit the result"
+          exit 1
+        }
+
+    - name: Build web shell
+      shell: bash
+      run: bun run --filter @trem/web build

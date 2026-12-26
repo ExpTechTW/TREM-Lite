@@ -130,82 +130,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Cache Bun dependencies
-        uses: actions/cache@v5
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-bun-
-
-      - name: Install dependencies
-        run: bun install
-
-      - name: Typecheck (core)
-        run: bun run --filter @trem/core typecheck
-
-      # Not `bun run lint`: that one fixes what it finds, and here a finding
-      # has to fail.
-      - name: Lint (core)
-        working-directory: packages/core
-        run: bunx eslint "src/**/*.{ts,tsx}"
-
-      - name: Unit tests (core)
-        run: bun run test
-
-      # The .bin files are generated from the .json beside them, and both the
-      # app and the Rust side read only the .bin. Edit a .json without
-      # re-encoding and the change never reaches anyone — which is how a
-      # region-code fix shipped in two snapshots without taking effect.
-      - name: Encoded data is up to date
-        run: |
-          bun tool/data/encode-data.mjs
-          git diff --exit-code -- 'packages/core/src/data/*.bin' || {
-            echo "::error::a .bin is stale — run: bun tool/data/encode-data.mjs, and commit the result"
-            exit 1
-          }
-
-      - name: Build web shell
-        run: bun run --filter @trem/web build
+      - uses: ./.github/actions/check-core
 
   # The Rust side's format and tests. One Linux runner: what the tests cover is
-  # the same code everywhere, and `build` or release.yml compiles the rest. They
-  # open no audio device and reach no server, and a debug build does not embed
-  # the frontend, so nothing has to be built first.
+  # the same code everywhere, and `build` or release.yml compiles the rest.
   rust:
     needs: gates
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v5
-
-      # The ayatana indicator, as release.yml installs: see there for why.
-      - name: Install Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: "./apps/desktop/src-tauri -> target"
-          key: test
-
-      - name: Format
-        run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml -- --check
-
-      - name: Tests
-        run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - uses: ./.github/actions/check-rust
 
   # Compile the desktop app on every target/arch we ship (see release.yml).
   # --no-bundle: no installer/updater bundling, so no signing key is needed
