@@ -24,25 +24,25 @@
 # **What a note covers depends on which kind it is**, and the difference is not
 # cosmetic:
 #
-#   snapshot   commits since the previous tag of any kind — a delta, because
-#              whoever reads it already has the one before.
+#   snapshot   commits since the last snapshot or release that was published
+#              (since.sh) — a delta, because whoever reads it already has the
+#              one before.
 #   release    commits since the previous *release* tag — cumulative, because
 #              someone upgrading 26.1 → 26.2 never saw a single snapshot in
 #              between, and a delta would describe a fraction of what changed.
 #
 # Usage:  tool/release/notes.sh <label> <code> [--release]
-#         tool/release/notes.sh --any [<range>]
+#         tool/release/notes.sh --any <range>
 #
 # `--any` writes no note. It exits 0 when a commit in <range> carries a
-# changelog entry and 1 when none does — by default the range a snapshot note
-# would cover, so 1 means that note would say there is nothing user-facing.
-# release.yml publishes no snapshot then; ci.yml asks about the push's own
-# commits, to compile the pushes release.yml does not.
+# changelog entry and 1 when none does. release.yml and ci.yml both ask it of the
+# range a snapshot note would cover: on 1 that note would say there is nothing
+# user-facing, so release.yml publishes no snapshot and ci.yml compiles the push.
 set -euo pipefail
 
 if [ "${1:-}" = "--any" ]; then
   mode=any
-  any_range="${2:-}"
+  any_range="${2:?range required}"
   label="" code="" kind=""
 else
   mode=note
@@ -225,15 +225,18 @@ snapshot_order() {
     sort | awk '{ print $NF }'
 }
 
-if [ "$kind" = "--release" ]; then
-  # The previous release, not the previous tag.
-  since="$(git tag --list 'v[0-9]*' --sort=-v:refname |
-    grep -v "^v${label}\$" | head -n 1 || true)"
+if [ "$mode" = any ]; then
+  range="$any_range"
 else
-  since="$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)"
+  if [ "$kind" = "--release" ]; then
+    # The previous release, not the previous tag.
+    since="$(git tag --list 'v[0-9]*' --sort=-v:refname |
+      grep -v "^v${label}\$" | head -n 1 || true)"
+  else
+    since="$(bash "$(dirname "$0")/since.sh")"
+  fi
+  range="${since:+$since..}HEAD"
 fi
-range="${since:+$since..}HEAD"
-[ "$mode" = any ] && [ -n "$any_range" ] && range="$any_range"
 
 # One file per category+locale: macOS still ships bash 3.2, which has no
 # associative arrays, and this has to run the same on a laptop as on a runner.
@@ -286,9 +289,8 @@ $body
 EOF
 done
 
-# A range that does not resolve (a `before` the clone does not have) lists no
-# commits and lands here too: "no entry" is the answer that gets a push
-# compiled, so an unknown range errs toward building.
+# A range that does not resolve lists no commits and lands here too: "no entry"
+# is the answer that gets a push compiled by ci.yml.
 [ "$mode" = any ] && exit 1
 
 # Primary first, then the rest alphabetically, so a note's language order does

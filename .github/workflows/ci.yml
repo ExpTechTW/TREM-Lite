@@ -101,24 +101,31 @@ jobs:
           bash <(curl -sSf https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash) >/dev/null
           ./actionlint -shellcheck= .github/workflows/*.yml
 
-      # Whether release.yml compiles this push, for `build` below. It publishes
-      # a snapshot only when a commit since the last tag carries a changelog
-      # entry; asked here of the push's own commits, which are always within
-      # that range. So "yes" here is always "yes" there, and a push this
-      # answers "no" for is compiled by `build` — at worst by both, never by
-      # neither.
+      # Whether release.yml compiles this push, for `build` below. The same
+      # question as there, a changelog entry since the last published snapshot,
+      # so that exactly one of the two compiles it.
+      #
+      # This push cancels the snapshot under way, but not one that is already
+      # being published, which takes under a minute. release.yml waits for that;
+      # asked too early here, the two would answer differently and nothing would
+      # compile the push. Hence the second look when the last tag is a draft.
       - name: Does release.yml build this push
         id: snapshot
         if: github.event_name == 'push'
         env:
-          BEFORE: ${{ github.event.before }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if bash tool/release/notes.sh --any "$BEFORE..$GITHUB_SHA"; then
+          since="$(bash tool/release/since.sh)"
+          if [ "$since" != "$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)" ]; then
+            sleep 90
+            since="$(bash tool/release/since.sh)"
+          fi
+          if bash tool/release/notes.sh --any "${since:+$since..}HEAD"; then
             echo "publishes=true" >>"$GITHUB_OUTPUT"
-            echo "this push brings a changelog entry: release.yml builds it"
+            echo "a changelog entry since ${since:-the first commit}: release.yml builds this push"
           else
             echo "publishes=false" >>"$GITHUB_OUTPUT"
-            echo "no changelog entry in this push: no snapshot, so it is built here"
+            echo "no changelog entry since ${since:-the first commit}: no snapshot, so it is built here"
           fi
 
   # Fast, platform-independent checks — run once before spending the build matrix.
@@ -149,7 +156,7 @@ jobs:
   # Every pull request, and only the pushes to main that publish no snapshot.
   # A push that does starts release.yml, which compiles the same seven targets
   # — bundled and signed — and fails that push just as this would; running both
-  # spent seven more runners, two of them macOS, on a build nobody installs.
+  # spends a second set of runners on a build nobody installs.
   # The gates, `check` and `rust` above still run on every push.
   build:
     if: github.event_name == 'pull_request' || needs.gates.outputs.snapshot != 'true'
@@ -158,12 +165,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Both Macs on one machine, as in release.yml.
           - platform: macos-latest
             target: aarch64-apple-darwin
             args: "--target aarch64-apple-darwin"
-          - platform: macos-latest
-            target: x86_64-apple-darwin
-            args: "--target x86_64-apple-darwin"
+            also: x86_64-apple-darwin
           - platform: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             args: ""
@@ -199,13 +205,13 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.also && format('{0},{1}', matrix.target, matrix.also) || matrix.target }}
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
           workspaces: "./apps/desktop/src-tauri -> target"
-          key: ${{ matrix.target }}
+          key: ${{ matrix.also && 'macos' || matrix.target }}
 
       - name: Cache Bun dependencies
         uses: actions/cache@v5
@@ -221,3 +227,8 @@ jobs:
       - name: Build desktop (compile check)
         working-directory: apps/desktop
         run: bun run tauri build --no-bundle ${{ matrix.args }}
+
+      - name: Build the second target (compile check)
+        if: matrix.also
+        working-directory: apps/desktop
+        run: bun run tauri build --no-bundle --target ${{ matrix.also }}

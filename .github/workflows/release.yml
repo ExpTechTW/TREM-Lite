@@ -4,9 +4,10 @@ name: Release
 #
 #   push to main   a snapshot: `26w39a`, published as a PRE-release once every
 #                  target is in — when it has something to say. A push whose
-#                  snapshot note would be empty, no commit since the last tag
-#                  carrying a changelog entry, publishes nothing; ci.yml compiles
-#                  it instead. Run by hand, a snapshot is published regardless.
+#                  snapshot note would be empty, no commit since the last
+#                  published snapshot carrying a changelog entry, publishes
+#                  nothing; ci.yml compiles it instead. Run by hand, a snapshot
+#                  is published regardless.
 #   push of `v*`   a release:  `v26.2`, left as a DRAFT for a human.
 #
 # The asymmetry is deliberate. GitHub's "latest" release never points at a
@@ -99,18 +100,8 @@ jobs:
             # nothing else. A push only — run by hand, someone asked for one.
             # The next push that does bring an entry publishes these commits
             # too, since its note runs from the same tag.
-            #
-            # From the nearest tag below this commit, as the note counts — but
-            # past a snapshot tag still on a draft, as the check above does.
-            # That is a run this one cancelled, whose `discard` may not have
-            # deleted it yet; counted from it, its entries would look published
-            # and this run would skip them along with everything else.
             if [ "$skip" = false ] && [ "$EVENT" = push ]; then
-              since="$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)"
-              while [[ "$since" =~ ^[0-9]{2}w[0-9]+[a-z]+$ ]] &&
-                [ "$(gh release view "$since" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft 2>/dev/null)" = true ]; do
-                since="$(git describe --tags --abbrev=0 "$since^" 2>/dev/null || true)"
-              done
+              since="$(bash tool/release/since.sh)"
               if ! bash tool/release/notes.sh --any "${since:+$since..}HEAD"; then
                 skip=true
                 echo "::notice::no commit since ${since:-the first} carries a changelog entry — no snapshot; ci.yml compiles this push"
@@ -224,13 +215,13 @@ jobs:
           # twice what it runs: 20 MB installed, against 10–11 MB for either
           # half. tauri-action names each updater tarball after its target
           # (`TREM-Lite_aarch64.app.tar.gz`), so the two do not collide in one
-          # release. Intel cross-compiles on the arm64 runner, as ci.yml does.
+          # release. Intel cross-compiles on the arm64 runner, as ci.yml does,
+          # and on the same one: GitHub has few of them to give, and a snapshot
+          # is not published before the last one has come.
           - platform: macos-latest
             target: aarch64-apple-darwin
             args: "--target aarch64-apple-darwin"
-          - platform: macos-latest
-            target: x86_64-apple-darwin
-            args: "--target x86_64-apple-darwin"
+            also: x86_64-apple-darwin
           # Linux — x86_64 (amd64) + arm64. arm64 uses a GitHub-hosted ARM runner.
           - platform: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
@@ -277,13 +268,13 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.also && format('{0},{1}', matrix.target, matrix.also) || matrix.target }}
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
           workspaces: "./apps/desktop/src-tauri -> target"
-          key: ${{ matrix.target }}
+          key: ${{ matrix.also && 'macos' || matrix.target }}
 
       - name: Cache Bun dependencies
         uses: actions/cache@v5
@@ -330,6 +321,26 @@ jobs:
           # and 26w39c lost its Windows arm64 build to the collision.
           includeUpdaterJson: false
           args: ${{ matrix.args }}
+
+      - name: Build & upload the second target (tauri-action)
+        if: matrix.also
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/desktop
+          releaseId: ${{ needs.version.outputs.release_id }}
+          tagName: ${{ needs.version.outputs.tag }}
+          includeUpdaterJson: false
+          args: --target ${{ matrix.also }}
 
   # Finish the draft, once, after every target has uploaded and the tests have
   # passed: friendly asset names, the release note, and — for a snapshot —

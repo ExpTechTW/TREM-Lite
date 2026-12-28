@@ -1,0 +1,66 @@
+name: Retry
+
+# GitHub sometimes has no machine for a job, macOS above all. After 15 minutes
+# it cancels the job with "The job was not acquired by Runner of type hosted
+# even after multiple attempts", and the run fails: a snapshot stays a draft,
+# or a push that is fine is marked as broken.
+#
+# This runs the failed jobs of such a run again, up to the sixth attempt, about
+# an hour and a half in all. QuakeNeko 26w53c needed six. Only when every job
+# that failed had no machine: a real failure is for a person to read, and in
+# release.yml it has already deleted the draft the other jobs would upload to.
+#
+# Nothing is checked out, and what comes from the run reaches the script as
+# environment variables only.
+on:
+  workflow_run:
+    workflows: ["Release", "CI Build Check"]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 6
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run the jobs that never got a machine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_REPO_ID: ${{ github.event.workflow_run.head_repository.id }}
+        run: |
+          set -euo pipefail
+          jobs="$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id')"
+          if [ -z "$jobs" ]; then
+            echo "Run $RUN_ID attempt $ATTEMPT: no failed job."
+            exit 0
+          fi
+          for id in $jobs; do
+            messages="$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')"
+            if ! grep -q "not acquired by Runner" <<<"$messages"; then
+              echo "Run $RUN_ID attempt $ATTEMPT: job $id did not fail for want of a machine; leaving the run alone."
+              exit 0
+            fi
+          done
+
+          # Both workflows cancel the run under way when another one starts, and
+          # a re-run counts as starting: an old run must not cancel a newer one.
+          newest="$(gh api -X GET "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs" \
+            -f branch="$HEAD_BRANCH" -f per_page=50 |
+            jq -r --argjson repo "$HEAD_REPO_ID" \
+              '[.workflow_runs[] | select(.head_repository.id == $repo)] | max_by(.run_number).id')"
+          if [ "$newest" != "$RUN_ID" ]; then
+            echo "Run $newest is newer than $RUN_ID; leaving it alone."
+            exit 0
+          fi
+
+          echo "Run $RUN_ID attempt $ATTEMPT: no machine for job(s) $(tr '\n' ' ' <<<"$jobs")- running them again."
+          gh run rerun "$RUN_ID" --failed --repo "$REPO"

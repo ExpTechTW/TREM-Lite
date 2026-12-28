@@ -56,11 +56,13 @@ tool/release/version.sh --json
 |---|---|---|
 | 測試沒過，或某個平台編譯失敗 | 草稿與 tag 自動刪除，使用者看不到 | 修好再推，會沿用同一個名稱 |
 | 發布途中又推了新的 commit | 進行中的發布被取消，改發布新的 | 不用處理。還在發布時，不急的 commit 先別推 |
-| GitHub 沒有機器可用，工作顯示 `cancelled`（macOS 較常見） | 草稿與 tag 會留著，不會自動刪除 | 只重跑失敗的工作，會接著原本的草稿完成 |
+| GitHub 沒有機器可用，工作顯示 `cancelled`（macOS 較常見） | 草稿與 tag 會留著，`retry.yml` 會自動重跑，最多到第 6 次（約一個半小時） | 不用處理。6 次都排不到，再手動只重跑失敗的工作，會接著原本的草稿完成 |
 
 ```sh
 gh run list --workflow release.yml --limit 3
 gh run rerun <run id> --failed
 ```
 
-快照通常十分鐘內會發布，macOS 要排隊時會更久。
+快照通常二十分鐘內會發布，macOS 要排隊時會更久。GitHub 的 macOS 機器很少，所以兩種 macOS 版本在同一台上先後編譯，每次發布只需要排到一台。
+
+沒發布成功的快照，內容會出現在下一個快照的更新日誌（`tool/release/since.sh` 從上一個已發布的快照算起）。
