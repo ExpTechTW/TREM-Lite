@@ -1,18 +1,15 @@
 /**
  * The app's single HTTP entry point. **Nothing outside this directory may call
- * `fetch`, `XMLHttpRequest` or `@tauri-apps/plugin-http` directly** — the
+ * `fetch` or `XMLHttpRequest` directly** — the
  * ESLint config in `packages/core/eslint.config.js` enforces that, so any new
  * network code has to come through here.
  *
  * What the layer guarantees:
  *
- * | | desktop (Tauri) | web / headless browser |
- * |---|---|---|
- * | transport | Rust `http_request` command (reqwest) | `window.fetch` |
- * | gzip | forced `Accept-Encoding: gzip`, stored re-gzipped at max level | browser-managed |
- * | ETag | `If-None-Match` from a SQLite store, 250 MB LRU | browser HTTP cache |
- * | stale-on-error | yes — cached body served when the network fails | no |
- * | regional node | picked and health-checked by the proxy (`http/endpoints.rs`) | `regions.ts` |
+ * * a regional node picked and health-checked for every request (regions.ts),
+ *   and another one, or a wait, after a failure (webSend.ts);
+ * * the browser's own HTTP cache, or Cache Storage for a request with `maxAge`
+ *   (keptCopies.ts).
  *
  * Callers write ExpTech's DNS-balanced names (see `@/lib/endpoints`); what goes
  * on the wire is always one region's node, retried once on the next healthy
@@ -26,24 +23,19 @@
  *   offer an endless stream, but the call still routes through this layer so
  *   there is exactly one place that knows how the app reaches the network.
  */
-import { inTauri } from "@/lib/env";
-
-import { tauriBackend } from "./tauriBackend";
 import { webBackend } from "./webBackend";
-import { HttpError, HttpResponse, type HttpBackend, type HttpOptions } from "./types";
-
-const backend: HttpBackend = inTauri ? tauriBackend : webBackend;
+import { HttpError, type HttpResponse, type HttpOptions } from "./types";
 
 export const http = {
   /** Buffered request. Throws {@link HttpError} on timeout/network failure. */
   request(url: string, options: HttpOptions = {}): Promise<HttpResponse> {
-    return backend.request(url, options);
+    return webBackend.request(url, options);
   },
 
   /** Buffered request parsed as JSON. Returns `null` on any failure. */
   async json<T>(url: string, options: HttpOptions = {}): Promise<T | null> {
     try {
-      const res = await backend.request(url, options);
+      const res = await webBackend.request(url, options);
       if (!res.ok) return null;
       return await res.json<T>();
     } catch {
@@ -56,14 +48,12 @@ export const http = {
    * the lifetime through `options.signal`.
    */
   stream(url: string, options: HttpOptions = {}): Promise<Response> {
-    return backend.stream(url, { ...options, store: false });
+    return webBackend.stream(url, { ...options, store: false });
   },
 
   /**
-   * Same-origin asset bundled by Vite (`@/data/*.bin?url`). These never touch
-   * the proxy — the Rust side only speaks https to the allowlisted hosts, and
-   * the bytes are already local — but they stay inside this layer so the "no
-   * bare fetch" rule holds everywhere.
+   * Same-origin asset bundled by Vite (`@/data/*.bin?url`). It stays
+   * inside this layer so the "no bare fetch" rule holds everywhere.
    */
   async asset(url: string): Promise<Uint8Array> {
     const res = await webBackend.request(url, {});

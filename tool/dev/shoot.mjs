@@ -1,4 +1,4 @@
-// Headless WebKit screenshot of a page (matches Tauri's WKWebView engine).
+// Headless WebKit screenshot of a page (Safari's engine).
 // Usage: node tool/dev/shoot.mjs [url] [outfile]
 import { webkit } from "playwright";
 

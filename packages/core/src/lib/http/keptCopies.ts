@@ -1,7 +1,7 @@
 /**
  * Responses kept in Cache Storage, for a request with `maxAge`. The browser's
  * own cache obeys `no-store`, which the map tiles are sent with; this keeps
- * them all the same, as the proxy does on desktop.
+ * them all the same, as the desktop app does.
  */
 const FRESH_CACHE = "trem-fresh";
 /** When a kept copy was stored (ms), on the copy itself. */

@@ -1,12 +1,12 @@
 /**
- * The web's sound effects: the desktop Rust engine's rules (src-tauri/src/
+ * The web's sound effects: the desktop app's rules (apps/desktop/src/
  * audio), on the browser's Web Audio.
  *
  *   * 4 independent serial queues: `eew`, `pga`, `shindo`, `update`. Each
  *     plays one clip at a time, in order; different queues overlap.
  *   * A clip queued removes the lower-priority clips still waiting in its
  *     queue (`PREEMPTS`). Clips queued in one task are settled together
- *     before any starts, as the Rust engine batches them: SHINDO0, 1 and 2
+ *     before any starts, as the desktop app batches them: SHINDO0, 1 and 2
  *     from one RTS frame play SHINDO2 alone. A microtask, not a timer: a
  *     hidden tab runs its timers once a second at best, and the first alert
  *     must not wait for that.

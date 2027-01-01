@@ -1,17 +1,12 @@
 /**
- * Audio wiring — subscribes to domain events and forwards them to the Rust
- * audio engine (see src-tauri/src/audio). Ported from the routing logic of
- * archive/legacy/src/js/index/core/audio.js. On desktop all playback happens in Rust,
- * with the queue/priority/volume rules; on the web, webAudio.ts plays the same
- * clips by the same rules. Speech is handled separately by speech.ts so
- * effects and speech keep independent queues.
+ * Audio wiring — subscribes to domain events and hands their clips to
+ * webAudio.ts, which owns the queue/priority/volume rules. Ported from the
+ * routing logic of archive/legacy/src/js/index/core/audio.js. Speech is handled
+ * separately by speech.ts so effects and speech keep independent queues.
  */
-import { invoke } from "@tauri-apps/api/core";
-
 import { AUDIO } from "@/lib/constants";
 import { getConfig } from "@/lib/config";
 import { events, type TremEvents } from "@/lib/events";
-import { inTauri } from "@/lib/env";
 import { createLogger } from "@/lib/logger";
 import { webAudio, type QueueName } from "./webAudio";
 
@@ -19,34 +14,29 @@ const log = createLogger("audio");
 
 function enqueue(queue: QueueName, sound: string): void {
   log.info(`音效排入 ${queue} 佇列：${sound}`);
-  if (!inTauri) return webAudio.enqueue(queue, sound);
-  void invoke("audio_enqueue", { queue, sound });
+  webAudio.enqueue(queue, sound);
 }
 
 function play(sound: string): void {
   log.info(`播放音效：${sound}`);
-  if (!inTauri) return webAudio.play(sound);
-  void invoke("audio_play", { sound });
+  webAudio.play(sound);
 }
 
 function clearQueue(queue: QueueName): void {
   log.debug(`清空 ${queue} 佇列裡還沒播的音效`);
-  if (!inTauri) return webAudio.clear(queue);
-  void invoke("audio_clear", { queue });
+  webAudio.clear(queue);
 }
 
 /** Play a clip once for the settings page, cutting off the previous preview. */
 export function preview(sound: string): void {
   log.info(`試聽音效：${sound}`);
-  if (!inTauri) return webAudio.preview(sound);
-  void invoke("audio_preview", { sound });
+  webAudio.preview(sound);
 }
 
 /** Silence everything playing or queued — at a live/replay boundary. */
 export function stopAll(): void {
   log.info("停止所有音效（播放中與排隊中的）");
-  if (!inTauri) return webAudio.stopAll();
-  void invoke("audio_stop_all");
+  webAudio.stopAll();
 }
 
 function allowed(setting: string): boolean {

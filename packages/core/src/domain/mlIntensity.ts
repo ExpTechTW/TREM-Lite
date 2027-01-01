@@ -1,6 +1,6 @@
 /**
  * The intensity model (ML v2, `intensity_ml_v2.onnx`) for the web: the desktop
- * evaluator (src-tauri/src/ml_intensity.rs) ported op for op, so a browser
+ * evaluator (apps/desktop/src/ml_intensity.rs) ported op for op, so a browser
  * predicts what the desktop does, to the bit.
  *
  * The model is a physics formula plus four gradient-boosted tree ensembles; a
@@ -17,7 +17,7 @@
  *   * Log is the correctly rounded f32 log, `fround(Math.log(x))`, where
  *     onnxruntime's depends on batch size and CPU (see ml_intensity.rs
  *     `log_f32`): bit-identical to the shared reference
- *     (src-tauri/testdata/ml_intensity_golden.json), within ~2e-6 of
+ *     (apps/desktop/testdata/ml_intensity_golden.json), within ~2e-6 of
  *     onnxruntime;
  *   * trees are summed in tree order with the base value last.
  *

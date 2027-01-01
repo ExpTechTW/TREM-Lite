@@ -1,15 +1,12 @@
 /**
  * 全域攔截，照 trem-monitor（src/lib/log.ts）：未捕捉的錯誤、資源載入失敗、沒人接
- * 的 promise rejection、console.error／warn，以及 React 的根錯誤。每個視窗（主視窗、
- * 設定、PiP）各自掛。這些都記在 `web` 底下，並且限流：同一則 5 秒內重複只記次數，
- * 每 10 秒最多 30 則。
+ * 的 promise rejection、console.error／warn，以及 React 的根錯誤。這些都記在
+ * `web` 底下，並且限流：同一則 5 秒內重複只記次數，每 10 秒最多 30 則。
  */
-import { inTauri } from "@/lib/env";
-
 import { startLogStore } from "./logStore";
 import { describe, rawConsole, writeLog } from "./writeLog";
 
-/** 限流：一個錯誤在每一幀重複丟時，不能把日誌和 IPC 洗爆。 */
+/** 限流：一個錯誤在每一幀重複丟時，不能把日誌洗爆。 */
 const BURST = 30;
 const WINDOW_MS = 10_000;
 /** 同一則訊息在這段時間內重複出現，只記次數。 */
@@ -64,15 +61,6 @@ function caught(level: Caught, message: string): void {
   put(level, message);
 }
 
-/** 這個視窗是哪一個，給載入那行。 */
-function windowName(): string {
-  const page = location.pathname.split("/").pop() ?? "";
-  if (page.startsWith("settings")) return "設定視窗";
-  if (page.startsWith("pip")) return "PiP 視窗";
-  if (page.startsWith("preview")) return "預覽頁";
-  return "主視窗";
-}
-
 let installed = false;
 
 /** 掛上全域攔截。logger 載入時就會呼叫，重複呼叫沒有作用。 */
@@ -111,7 +99,7 @@ export function installGlobalLogging(): void {
 
   writeLog("info", "app", [
     [
-      `${windowName()}載入｜${inTauri ? "桌面版" : `網頁版 ${location.origin}${location.pathname}`}`,
+      `網頁版載入｜${location.origin}${location.pathname}`,
       `視窗 ${innerWidth}×${innerHeight}，螢幕 ${screen.width}×${screen.height} @${devicePixelRatio}x`,
       `語系 ${navigator.language}，時區 ${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
       navigator.onLine ? "連線中" : "離線",
@@ -129,7 +117,7 @@ export function installGlobalLogging(): void {
 const where = (info: { componentStack?: string }) => (info.componentStack ? `\n元件層級：${info.componentStack}` : "");
 
 /**
- * React 19 的根錯誤回呼，交給每個視窗的 createRoot：畫面整個卸載、錯誤被
+ * React 19 的根錯誤回呼，交給 createRoot：畫面整個卸載、錯誤被
  * error boundary 接住、React 自動復原，日誌裡都看得到是哪個元件。
  */
 export const reactRootErrorHandlers = {

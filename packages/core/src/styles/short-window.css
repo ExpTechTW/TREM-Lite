@@ -1,7 +1,7 @@
 /* Phones held sideways: little height, so the map takes the middle and the
    side panels shrink rather than stack. */
 @media (max-height: 500px) and (max-width: 1000px) {
-  .legacy-eew-panel:not(.is-pip) > .legacy-eew-body {
+  .legacy-eew-panel > .legacy-eew-body {
     min-height: 0 !important;
   }
 

@@ -1,5 +1,5 @@
 // Loads the real app (index.html) from the dev server in headless WebKit (the
-// engine of Tauri's WKWebView) against live data, and prints the console with
+// engine of Safari) against live data, and prints the console with
 // times, what the map holds, and a screenshot: for when stations or reports do
 // not show. Nothing presses the web's welcome dialog, so it covers the picture.
 // Usage: node tool/dev/debug-live.mjs [seconds] [outfile]

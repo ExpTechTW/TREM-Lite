@@ -1,13 +1,9 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { getVersion } from "@tauri-apps/api/app";
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { BellRing, Info, Minus, SlidersHorizontal, Volume2, X } from "lucide-react";
+import { BellRing, Info, SlidersHorizontal, Volume2, X } from "lucide-react";
 
 import { loadConfig, onConfigUpdated, resetConfig, writeConfig } from "@/lib/config";
-import { inTauri } from "@/lib/env";
 import type { TremConfig } from "@/lib/types";
-import { versionLabel } from "@/lib/version";
 
 import { AboutPage } from "./AboutPage";
 import { AlertsPage } from "./AlertsPage";
@@ -17,16 +13,12 @@ import { SoundPage } from "./SoundPage";
 import { useStationTree } from "./stations";
 
 /**
- * The settings window: the frame around four pages, each only what is used
+ * The settings: the frame around four pages, each only what is used
  * (GeneralPage, AlertsPage, SoundPage, AboutPage).
  *
- * Every change is saved at once (config.rs broadcasts it to the main window).
- * The page also follows changes made elsewhere — the main window moves the
- * station when its list changes — so it never writes back an old copy.
- *
- * The web has no second window: the same page opens over the map
- * (`SettingsModal`), without what only the desktop does — bringing a window
- * forward, the picture-in-picture window, starting with the system, updating itself.
+ * Every change is saved at once. The page also follows changes made elsewhere
+ * — the station is moved when its list changes — so it never writes back an
+ * old copy.
  */
 const TABS = [
   { id: "general", label: "一般", icon: SlidersHorizontal },
@@ -43,11 +35,9 @@ function savedTab(): Tab {
   return TABS.find((t) => t.id === saved) ?? TABS[0];
 }
 
-export function SettingsApp({ onClose }: { onClose?: () => void }) {
+function SettingsApp({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState(savedTab);
   const [config, setConfig] = useState<TremConfig | null>(null);
-  // Asked for as the window opens, so 關於 has it from its first frame.
-  const [version, setVersion] = useState("");
   const [status, setStatus] = useState("");
   // Here rather than in AboutPage: any press on a tab, the open one included, takes the question back.
   const [confirmReset, setConfirmReset] = useState(false);
@@ -55,13 +45,7 @@ export function SettingsApp({ onClose }: { onClose?: () => void }) {
 
   useEffect(() => {
     void loadConfig(true).then(setConfig);
-    const unlisten = onConfigUpdated(setConfig);
-    if (inTauri) {
-      void getVersion()
-        .then((v) => setVersion(versionLabel(v)))
-        .catch(() => {});
-    }
-    return () => void unlisten.then((un) => un());
+    return onConfigUpdated(setConfig);
   }, []);
 
   // A message fades after a few seconds.
@@ -102,11 +86,9 @@ export function SettingsApp({ onClose }: { onClose?: () => void }) {
   };
 
   return (
-    <div className={onClose ? "settings-shell is-embedded" : "settings-shell"}>
-      <aside className="settings-sidebar" data-tauri-drag-region>
-        <div className="settings-brand" data-tauri-drag-region>
-          TREM Lite
-        </div>
+    <div className="settings-shell">
+      <aside className="settings-sidebar">
+        <div className="settings-brand">TREM Lite</div>
         <nav>
           {TABS.map((t) => (
             <button
@@ -123,20 +105,13 @@ export function SettingsApp({ onClose }: { onClose?: () => void }) {
       </aside>
 
       <main className="settings-main">
-        <header className="settings-header" data-tauri-drag-region>
-          <h1 data-tauri-drag-region>{tab.label}</h1>
-          {(onClose || inTauri) && (
-            <div className="settings-window-controls">
-              {!onClose && (
-                <button type="button" aria-label="最小化" onClick={() => void getCurrentWindow().minimize()}>
-                  <Minus />
-                </button>
-              )}
-              <button type="button" aria-label="關閉" onClick={onClose ?? (() => void getCurrentWindow().close())}>
-                <X />
-              </button>
-            </div>
-          )}
+        <header className="settings-header">
+          <h1>{tab.label}</h1>
+          <div className="settings-window-controls">
+            <button type="button" aria-label="關閉" onClick={onClose}>
+              <X />
+            </button>
+          </div>
         </header>
 
         <div className="settings-scroll">
@@ -146,7 +121,6 @@ export function SettingsApp({ onClose }: { onClose?: () => void }) {
           {tab.id === "about" && (
             <AboutPage
               {...settings}
-              version={version}
               confirmReset={confirmReset}
               onConfirmReset={setConfirmReset}
               onReset={() => void reset()}
@@ -165,7 +139,7 @@ export function SettingsApp({ onClose }: { onClose?: () => void }) {
 }
 
 /**
- * The settings page over the map, for the web. Esc or a click outside closes
+ * The settings over the map. Esc or a click outside closes
  * it. Portalled to <body>: under the nav bar it would stay within the bar's
  * stacking context, below the map's other overlays.
  */

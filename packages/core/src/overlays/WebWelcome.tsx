@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Volume2 } from "lucide-react";
 
-import icon from "../../../../apps/desktop/src-tauri/icons/128x128.png";
+import icon from "../../../../apps/desktop/icons/128x128.png";
 import { createLogger } from "@/lib/logger";
 import { unlockSpeech } from "@/features/alert/speech";
 import { webAudio } from "@/features/alert/webAudio";

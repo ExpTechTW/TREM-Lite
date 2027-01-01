@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=TREM Lite
+Comment=Taiwan Real-time Earthquake Monitoring
+Comment[zh_TW]=臺灣即時地震監測
+Exec=trem-lite
+Icon=trem-lite
+Terminal=false
+Categories=Utility;
+StartupWMClass=trem-lite

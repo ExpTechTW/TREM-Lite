@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
-"""Writes a release's latest.json — the Tauri updater manifest — in one pass.
+"""Writes a release's latest.json — the updater's manifest — in one pass.
 
     GITHUB_TOKEN=... tool/release/manifest.py <release-id> <tag> <semver>
     TREM_ASSETS_JSON=assets.json tool/release/manifest.py <release-id> <tag> <semver> --dry-run
 
-tauri-action can write it, but from every build at once: each lists the assets,
-downloads latest.json, merges its own platform in, deletes the old one and
-uploads the result, with no lock around any of it. Two builds that finish
-together either drop each other's entry — silently, so that platform never
-updates — or collide on the delete, and 26w39c lost its Windows arm64 build to
-a 404 there. So the builds are told not to (`includeUpdaterJson: false`) and
-this runs once, in `publish`, after every build has uploaded and every asset
-has its final name.
+It runs once, in `publish`, after every build has uploaded and every asset has
+its final name. Written by the builds instead, two that finish together would
+each merge into a copy without the other's entry, and a platform would silently
+never update.
 
-It follows tauri-action's layout (checked against the one it wrote for
-26w39b): for every updater artifact with a `.sig` beside it, an
+The layout is that of Tauri's updater, which the app had until 26.1 and whose
+installed copies read it still; apps/desktop/src/updater reads the same one.
+For every updater artifact with a `.sig` beside it there is an
 `{os}-{arch}-{installer}` key, plus a plain `{os}-{arch}` key for the preferred
 installer — the NSIS installer on Windows and the app bundle on macOS, the only
 ones built there. Linux gets no plain key; see PREFERRED.
@@ -45,7 +42,7 @@ INSTALLER = {
 }
 # What a plain `{os}-{arch}` key points at: the updater's fallback when no key
 # names its own installer. Linux is left out on purpose. An AppImage from an
-# earlier snapshot would fall back to that key, and the plugin writes whatever
+# earlier snapshot would fall back to that key, and its updater writes whatever
 # it downloads over the AppImage without checking that it is one, so a .deb
 # there would replace the app with a file that cannot run. With no key, those
 # installs find no update and keep working.
@@ -76,7 +73,7 @@ def assets(release_id: str) -> list[dict]:
 
 
 def signature(asset: dict) -> str:
-    """A `.sig` asset's contents: the signature, exactly as tauri-action copies it."""
+    """A `.sig` asset's contents: the signature, as the updater takes it."""
     if "signature" in asset:  # fixture
         return asset["signature"]
     request = api("GET", f"releases/assets/{asset['id']}")

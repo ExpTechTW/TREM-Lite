@@ -1,15 +1,11 @@
 /**
  * 統一日誌介面：`const log = createLogger("sse"); log.info("已連線");`
  *
- * 格式、歸檔與壓縮照 trem-monitor：每行 `[HH:MM:SS.mmm][LEVEL][模組]: 訊息`，每
- * 小時一份，過了的小時壓成 gzip，保留 7 天。
+ * 格式、歸檔與壓縮照 trem-monitor，和桌面版（apps/desktop/src/logging）相同：每行
+ * `[HH:MM:SS.mmm][LEVEL][模組]: 訊息`，每小時一份，過了的小時壓成 gzip，保留 7 天。
+ * 存在 localStorage（logStore.ts）。
  *
- *   desktop  送到 Rust（src-tauri/src/logging），和 Rust 自己的日誌寫進同一個
- *            {app_data_dir}/logs/YYYY/MM/DD/HH.log
- *   web      存在 localStorage（logStore.ts），同樣的格式與規則
- *
- * 寫下的是 DEBUG 以上；TRACE 只在開發時印到 console。網頁版與開發時每行也印到
- * console。
+ * 寫下的是 DEBUG 以上，每行也印到 console；TRACE 只在開發時印到 console。
  *
  * 全域攔截（capture.ts）在這個模組一載入就掛上——比任何會記日誌的模組都早。攔截到
  * 的東西限流；各模組自己寫的日誌不限流——一次地震幾秒內就有幾十行，每一行都要留。

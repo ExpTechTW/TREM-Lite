@@ -11,7 +11,7 @@ name: Release
 #   push of `v*`   a release:  `v26.2`, left as a DRAFT for a human.
 #
 # The asymmetry is deliberate. GitHub's "latest" release never points at a
-# prerelease, and `latest.json` — what the Tauri updater reads — is served from
+# prerelease, and `latest.json` — what the updater reads — is served from
 # `releases/latest`, so a snapshot cannot reach anyone running a release. A real
 # release does become "latest" and drives OTA to every installed copy, so it
 # waits as a draft for a human to publish.
@@ -118,14 +118,28 @@ jobs:
           } >>"$GITHUB_OUTPUT"
           echo "$tag → $TREM_SEMVER (code $TREM_CODE)"
 
+      # Before there is a draft or a tag to clean up. Without the key pair no
+      # package can be signed, and `publish` would refuse the release after every
+      # build had run.
+      - name: Check that there is an updater key
+        if: steps.derive.outputs.skip != 'true'
+        env:
+          PUBKEY: ${{ vars.TREM_UPDATER_PUBKEY }}
+          PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$PUBKEY" ] || [ -z "$PRIVATE_KEY" ]; then
+            echo "::error::set the variable TREM_UPDATER_PUBKEY and the secret TAURI_SIGNING_PRIVATE_KEY first — docs/release.md says how"
+            exit 1
+          fi
+
       # The release exists, as a draft, before any build starts, and every build
       # uploads into it by id.
       #
       # Left to the builds, each target looks the release up by tag and creates
-      # it when absent (tauri-action's create-release.ts), with nothing to catch
-      # the collision: two targets that finish together both see "absent", both
-      # create, and the second dies on `already_exists` with its artifacts built
-      # and signed. The first snapshot lost its arm64 build exactly that way.
+      # it when absent, with nothing to catch the collision: two targets that
+      # finish together both see "absent", both create, and the second dies on
+      # `already_exists` with its artifacts built and signed. The first snapshot
+      # lost its arm64 build exactly that way.
       - name: Create the draft release
         id: release
         if: steps.derive.outputs.skip != 'true'
@@ -212,33 +226,24 @@ jobs:
         include:
           # macOS — one build per architecture. A universal app carries a whole
           # copy of the program for each, so every Mac downloaded and installed
-          # twice what it runs: 20 MB installed, against 10–11 MB for either
-          # half. tauri-action names each updater tarball after its target
-          # (`TREM-Lite_aarch64.app.tar.gz`), so the two do not collide in one
-          # release. Intel cross-compiles on the arm64 runner, as ci.yml does,
-          # and on the same one: GitHub has few of them to give, and a snapshot
-          # is not published before the last one has come.
+          # twice what it runs. Intel cross-compiles on the arm64 runner, as
+          # ci.yml does, and on the same one: GitHub has few of them to give,
+          # and a snapshot is not published before the last one has come.
           - platform: macos-latest
             target: aarch64-apple-darwin
-            args: "--target aarch64-apple-darwin"
             also: x86_64-apple-darwin
           # Linux — x86_64 (amd64) + arm64. arm64 uses a GitHub-hosted ARM runner.
           - platform: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
-            args: ""
           - platform: ubuntu-22.04-arm
             target: aarch64-unknown-linux-gnu
-            args: ""
           # Windows — x64 + arm64 + 32-bit (ia32). arm64/ia32 cross-compile on the x64 runner.
           - platform: windows-latest
             target: x86_64-pc-windows-msvc
-            args: "--target x86_64-pc-windows-msvc"
           - platform: windows-latest
             target: aarch64-pc-windows-msvc
-            args: "--target aarch64-pc-windows-msvc"
           - platform: windows-latest
             target: i686-pc-windows-msvc
-            args: "--target i686-pc-windows-msvc"
 
     runs-on: ${{ matrix.platform }}
     steps:
@@ -249,21 +254,12 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
-      # libayatana-appindicator3-dev, not libappindicator3-dev: the Tauri CLI
-      # makes the .deb depend on whichever of the two the build host has, and
-      # Debian 12 and later carry only the ayatana one, so a .deb that depends
-      # on libappindicator3-1 cannot be installed there at all. Ubuntu's desktop
-      # installs already ship the ayatana one. The app loads either at runtime.
+      # What rodio is linked with. The rest is loaded as the app runs.
       - name: Install Linux dependencies
         if: startsWith(matrix.platform, 'ubuntu')
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
+          sudo apt-get install -y libasound2-dev
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -273,19 +269,8 @@ jobs:
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: "./apps/desktop/src-tauri -> target"
+          workspaces: "./apps/desktop -> target"
           key: ${{ matrix.also && 'macos' || matrix.target }}
-
-      - name: Cache Bun dependencies
-        uses: actions/cache@v5
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-bun-
-
-      - name: Install dependencies
-        run: bun install
 
       # Stamp the version this run was named for. `--write` takes it from the
       # environment rather than recomputing: this checkout is shallow, so it
@@ -296,51 +281,77 @@ jobs:
           TREM_SEMVER: ${{ needs.version.outputs.semver }}
         run: bash tool/release/version.sh --write
 
-      - name: Build & upload (tauri-action)
-        uses: tauri-apps/tauri-action@v0
+      # What the app updates itself from, built into it (src/updater): the
+      # manifest of its own channel, and the public half of the signing key.
+      - name: Choose the update channel
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # macOS signing / notarization (optional — set these repo secrets)
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          # Tauri updater signing
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          projectPath: apps/desktop
-          # Into the draft `version` created — see there for why no build may
-          # create a release itself.
-          releaseId: ${{ needs.version.outputs.release_id }}
-          tagName: ${{ needs.version.outputs.tag }}
-          # latest.json is written once, by `publish` (tool/release/manifest.py).
-          # Left to tauri-action, every build rewrites it at once with no lock,
-          # and 26w39c lost its Windows arm64 build to the collision.
-          includeUpdaterJson: false
-          args: ${{ matrix.args }}
+          IS_RELEASE: ${{ needs.version.outputs.is_release }}
+          PUBKEY: ${{ vars.TREM_UPDATER_PUBKEY }}
+          OWNER: ${{ github.repository_owner }}
+          NAME: ${{ github.event.repository.name }}
+        run: |
+          if [ "$IS_RELEASE" = true ]; then
+            endpoint="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.json"
+          else
+            # Where web.yml puts it: on the Pages site of this repository.
+            endpoint="https://$(printf %s "$OWNER" | tr '[:upper:]' '[:lower:]').github.io/$NAME/updater/snapshot.json"
+          fi
+          {
+            echo "TREM_UPDATER_ENDPOINT=$endpoint"
+            echo "TREM_UPDATER_PUBKEY=$PUBKEY"
+          } >>"$GITHUB_ENV"
 
-      - name: Build & upload the second target (tauri-action)
-        if: matrix.also
-        uses: tauri-apps/tauri-action@v0
+      # macOS signing and notarisation are optional: without these secrets the
+      # bundle is signed ad hoc (packaging/macos/pack.sh).
+      - name: Build and pack
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TARGETS: ${{ matrix.target }} ${{ matrix.also }}
+        run: |
+          for target in $TARGETS; do
+            bash apps/desktop/packaging/build.sh "$target"
+          done
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Sign the packages for the updater
+        shell: bash
+        env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          projectPath: apps/desktop
-          releaseId: ${{ needs.version.outputs.release_id }}
-          tagName: ${{ needs.version.outputs.tag }}
-          includeUpdaterJson: false
-          args: --target ${{ matrix.also }}
+        run: bash apps/desktop/packaging/sign.sh apps/desktop/target/dist
+
+      # Into the draft `version` created, by id — see there for why no build may
+      # create a release itself. A re-run finds what its first attempt uploaded,
+      # which has the same names: the renaming waits for every build.
+      - name: Upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.version.outputs.release_id }}
+        run: |
+          cd apps/desktop/target/dist
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" \
+            -q '.[] | "\(.id) \(.name)"' >/tmp/before.txt
+          for file in *; do
+            old="$(awk -v name="$file" '$2 == name { print $1 }' /tmp/before.txt)"
+            if [ -n "$old" ]; then
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"
+            fi
+            gh api -X POST -H 'Content-Type: application/octet-stream' --input "$file" \
+              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$file" \
+              -q .name
+          done
 
   # Finish the draft, once, after every target has uploaded and the tests have
   # passed: friendly asset names, the release note, and — for a snapshot —
@@ -526,11 +537,10 @@ jobs:
           done </tmp/urls.txt
           echo "published $TAG at $SHA; all $(wc -l </tmp/urls.txt | tr -d ' ') updater URLs answer 200"
 
-      # Snapshots update snapshots, the way tauri-plugin-updater's docs set up
-      # a channel: the app chooses its endpoint at runtime (updater/channel.rs),
-      # and a snapshot build reads updater/snapshot.json on the web build's Pages
-      # site, a static copy of the newest snapshot's latest.json that web.yml
-      # makes. A release keeps releases/latest, which never points at a
+      # Snapshots update snapshots: a build is given the address of its own
+      # channel (`build`, above), and a snapshot's is updater/snapshot.json on
+      # the web build's Pages site, a static copy of the newest snapshot's
+      # latest.json that web.yml makes. A release keeps releases/latest, which never points at a
       # pre-release, so a snapshot never reaches it.
       #
       # web.yml runs on the push that started this run, before the snapshot

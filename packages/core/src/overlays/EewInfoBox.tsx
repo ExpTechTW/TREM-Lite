@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 interface EewPanelProps {
   eew: EewDisplay | null;
   trigger?: RtsTriggerDisplay | null;
-  variant?: "main" | "pip";
 }
 
 /** Top-left EEW / RTS trigger card, preserving the three legacy visual states. */
@@ -27,13 +26,13 @@ export function EewInfoBox() {
 }
 
 /** Shared by the main overlay and the independent PiP webview. */
-export function EewPanel({ eew, trigger = null, variant = "main" }: EewPanelProps) {
+export function EewPanel({ eew, trigger = null }: EewPanelProps) {
   const level = trigger && triggerLevel(trigger.max);
   const stateClass = eew?.statusClass ?? level?.stateClass ?? "idle";
   const heading = eew ? `${unitPrefix(eew)}${eew.unitText}` : (level?.label ?? "暫無生效中的地震預警");
 
   return (
-    <div className={cn("legacy-eew-panel", `is-${stateClass}`, variant === "pip" && "is-pip")}>
+    <div className={cn("legacy-eew-panel", `is-${stateClass}`)}>
       <div className="legacy-eew-title">
         <span>{heading}</span>
         {eew && <span className="tabular-nums">{reportNumber(eew)}</span>}

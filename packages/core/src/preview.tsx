@@ -1,6 +1,6 @@
 /**
  * Overlay preview harness — renders every overlay with mock data on a dark map
- * background, WITHOUT the Tauri backend, so Playwright can screenshot it and the
+ * background, without any data source, so Playwright can screenshot it and the
  * layout can be tuned against the legacy reference. Not shipped (dev-only entry).
  */
 import { useEffect } from "react";
@@ -20,7 +20,6 @@ import { NavBar } from "@/overlays/NavBar";
 import { ReportPanel } from "@/overlays/ReportPanel";
 import { RtsIntensityList } from "@/overlays/RtsIntensityList";
 import { StationReadout } from "@/overlays/StationReadout";
-import { VersionBadge } from "@/overlays/VersionBadge";
 import { WarningBanners } from "@/overlays/WarningBanners";
 
 // ---- mock live state (quiet by default; query states exercise every branch) ----
@@ -115,7 +114,6 @@ function PreviewApp() {
       <RtsIntensityList />
       <WarningBanners />
       <NavBar />
-      <VersionBadge />
     </div>
   );
 }

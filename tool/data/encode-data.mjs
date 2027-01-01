@@ -1,6 +1,6 @@
 // Encodes packages/core/src/data/*.json into compact, LOSSLESS binary (.bin)
 // consumed by packages/core/src/data/bindata.ts (JS) and, for region, by
-// apps/desktop/src-tauri/src/math.rs (Rust). Run: bun tool/data/encode-data.mjs
+// apps/desktop/src/math.rs (Rust). Run: bun tool/data/encode-data.mjs
 //
 // Formats (all little-endian; "varint" = unsigned LEB128):
 //   time.bin   : version | scale(1000) | numDepths

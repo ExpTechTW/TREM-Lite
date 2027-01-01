@@ -1,5 +1,6 @@
-// Renames a GitHub release's Tauri-default asset names to the friendly, industry
-// convention `TREM-Lite-<version>-<os>-<arch>.<ext>` (arm64 / x64 / ia32).
+// Renames a GitHub release's assets from the names apps/desktop/packaging gives
+// them to the friendly, industry convention
+// `TREM-Lite-<version>-<os>-<arch>.<ext>` (arm64 / x64 / ia32).
 // Updater signatures depend on file content, not name, so renaming never
 // invalidates them. latest.json is written afterwards, from the final names, by
 // tool/release/manifest.py.
@@ -25,7 +26,7 @@ const OS_BY_EXT = {
 };
 
 /**
- * Map a Tauri-default asset name → friendly name.
+ * Map a packaging script's asset name → friendly name.
  * Returns null for names we leave untouched (latest.json).
  */
 export function friendly(name, version) {

@@ -64,7 +64,7 @@ export const autoZoom = (config: TremConfig = getConfig()) => !config["check-box
  */
 export function onAutoZoomChange(changed: (on: boolean) => void): void {
   let was = autoZoom();
-  void onConfigUpdated((next) => {
+  onConfigUpdated((next) => {
     const on = autoZoom(next);
     if (on === was) return;
     was = on;
@@ -97,10 +97,6 @@ export function initFocus(): void {
       focusSoon();
     }),
   );
-  // Brought forward, by an alert or by hand: where things are, now.
-  events.on("MainWindowHidden", (hidden) => {
-    if (!hidden) focusSoon();
-  });
 }
 
 /** Any manual pan/zoom locks auto-focus until the React nav button resets it. */
@@ -210,7 +206,7 @@ type Padding = Record<"top" | "bottom" | "left" | "right", number>;
  */
 function phonePadding(): Padding | null {
   if (!window.matchMedia("(max-width: 640px)").matches) return null;
-  const card = document.querySelector(".legacy-eew-panel:not(.is-pip)")?.getBoundingClientRect();
+  const card = document.querySelector(".legacy-eew-panel")?.getBoundingClientRect();
   return { top: Math.round((card?.bottom ?? 0) + 12), bottom: 16, left: 16, right: 16 };
 }
 

@@ -1,25 +1,20 @@
 /* ---------------------------------------------------------------------------
-   Settings window (features/settings/SettingsApp.tsx).
+   The settings, a dialog over the map (features/settings/SettingsApp.tsx).
    --------------------------------------------------------------------------- */
 .settings-loading,
 .settings-shell {
-  position: fixed;
-  inset: 0;
   color: #f4f4f5;
   background: #1c1c1f;
   font-size: 14px;
 }
 
 .settings-loading {
+  position: fixed;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #a1a1aa;
-}
-
-.settings-shell {
-  display: flex;
-  user-select: none;
 }
 
 .settings-modal {
@@ -34,14 +29,15 @@
   backdrop-filter: blur(3px);
 }
 
-.settings-shell.is-embedded {
+.settings-shell {
   position: relative;
-  inset: auto;
+  display: flex;
   width: min(970px, 100%);
   height: min(590px, 100%);
   border: 1px solid #ffffff1a;
   border-radius: 14px;
   overflow: hidden;
+  user-select: none;
   box-shadow: 0 24px 64px #000a;
 }
 

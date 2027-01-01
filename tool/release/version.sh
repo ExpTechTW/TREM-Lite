@@ -2,9 +2,9 @@
 # The one place a version is decided. Everything else reads it from here.
 #
 # Ported from DPIP (tool/release/version.sh) and adapted: TREM-Lite ships
-# through GitHub releases and the Tauri updater rather than through Apple and
-# Google, so the store-specific parts are replaced by `semver`, which is what
-# the updater compares.
+# through GitHub releases and an updater of its own rather than through Apple
+# and Google, so the store-specific parts are replaced by `semver`, which is
+# what the updater compares.
 #
 # Five values, deliberately unrelated to each other:
 #
@@ -22,11 +22,11 @@
 #
 #   * `train` is the release a snapshot precedes.
 #
-#   * `semver` exists because the Tauri updater decides "is this newer?" by
-#     semver comparison of `tauri.conf.json`'s version, so the value written
-#     there must parse as semver — `26.2` does not. A snapshot becomes a
-#     PRE-RELEASE of its train (`26.2.0-26w39a`), which semver orders *before*
-#     `26.2.0`: exactly right, since the snapshot comes first.
+#   * `semver` exists because the updater decides "is this newer?" by semver
+#     comparison of the version in `Cargo.toml` (apps/desktop/src/updater), and
+#     Cargo takes nothing else either — `26.2` does not parse. A snapshot
+#     becomes a PRE-RELEASE of its train (`26.2.0-26w39a`), which semver orders
+#     *before* `26.2.0`: exactly right, since the snapshot comes first.
 #
 #   * `code` only has to go up. It is not used by the updater; it is the
 #     legible ordinal for support conversations and CI bookkeeping.
@@ -104,7 +104,11 @@ else
   # A snapshot. The letter counts the snapshots already *published* this week,
   # so this build is the next one. Published, not committed: a push carries
   # several commits but produces one build.
-  prefix="${year}w$(printf '%02d' "$week")"
+  #
+  # The year the week belongs to, not the calendar's: 1 January 2027 is in week
+  # 53 of 2026. As `27w53a` it would outrank every snapshot of 2027 after it,
+  # and whoever installed it would be offered none of them.
+  prefix="$(stamp %g)w$(printf '%02d' "$week")"
   n=$(($(git tag --list "${prefix}*" | wc -l | tr -d ' ') + 1))
   label="${prefix}$(letter_for "$n")"
   # Count and tag can disagree — a run whose publish step failed after tagging,
@@ -138,25 +142,25 @@ if [ "${1:-}" = "--write" ]; then
   # Every file that carries a version, stamped from the one source above.
   # `code` and `label` are not written anywhere: nothing in the build reads
   # them, and a value with no reader is a value that goes stale.
-  for pkg in package.json packages/core/package.json apps/web/package.json \
-    apps/desktop/package.json; do
+  for pkg in package.json packages/core/package.json apps/web/package.json; do
     f="$root/$pkg"
     # Only the top-level "version" key, which is the third line of every one of
     # these files — a blind global replace would rewrite dependency ranges.
     perl -0pi -e 's/^(\s*"version":\s*)"[^"]*"/${1}"'"$semver"'"/m' "$f"
   done
-  # tauri.conf.json is edited as JSON rather than by pattern: a first-match
-  # regex rewrites whichever `"version"` happens to come first in the file.
-  # Serialising with two-space indent reproduces the file byte for byte.
-  CONF="$root/apps/desktop/src-tauri/tauri.conf.json" SEMVER="$semver" bun -e '
-    const f = process.env.CONF;
-    const c = JSON.parse(await Bun.file(f).text());
-    c.version = process.env.SEMVER;
-    await Bun.write(f, JSON.stringify(c, null, 2) + "\n");
-  '
-  # Cargo: the package version, which is the first `version =` in the file.
+  # Cargo: the package version, which is the first `version =` in the file, and
+  # the package's own entry in the lock file, without which `--locked` fails.
   perl -0pi -e 's/^version = "[^"]*"/version = "'"$semver"'"/m' \
-    "$root/apps/desktop/src-tauri/Cargo.toml"
+    "$root/apps/desktop/Cargo.toml"
+  perl -0pi -e 's/^(name = "trem-lite"\nversion = )"[^"]*"/${1}"'"$semver"'"/m' \
+    "$root/apps/desktop/Cargo.lock"
+  # A pattern that found nothing changes nothing, and says nothing either.
+  for f in Cargo.toml Cargo.lock; do
+    if ! grep -qFx "version = \"$semver\"" "$root/apps/desktop/$f"; then
+      echo "error: apps/desktop/$f did not take the version $semver" >&2
+      exit 1
+    fi
+  done
   echo "stamped $semver (label $label, code $code)"
   exit 0
 fi

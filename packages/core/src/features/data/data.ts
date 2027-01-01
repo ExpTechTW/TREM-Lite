@@ -4,7 +4,6 @@
  *
  *   play_mode 0  live: the SSE stream (liveStream.ts)
  *             2  a report's replay: the HTTP archives, polled at its clock
- *             3  a file replay: recorded frames under <appData>/replay
  *
  * Whichever it is, station frames go out as DataRts, and the EEWs, shake
  * reports and long-period reports through their lifecycles, which emit the
@@ -20,7 +19,6 @@ import type { RtsData } from "@/lib/types";
 import { variable, type TremVariable } from "@/lib/variable";
 
 import { processEew } from "./eewLifecycle";
-import { listFrames, readFrame, type ReplayFrame } from "./fileReplay";
 import { abortPolls, pollArchives } from "./httpReplay";
 import { processIntensity } from "./intensityLifecycle";
 import { openLiveStream, type LiveStream } from "./liveStream";
@@ -33,19 +31,17 @@ export { rtsAsleep } from "./sleep";
 
 const log = createLogger("data");
 
-const MODE_NAME: Record<number, string> = { 0: "即時", 2: "報告重播", 3: "檔案重播" };
+const MODE_NAME: Record<number, string> = { 0: "即時", 2: "報告重播" };
 
 const pace = new LoopPace();
 let loopTimer: ReturnType<typeof setTimeout> | null = null;
 /** The live stream while play_mode is 0, from the loop's first run. */
 let stream: LiveStream | null = null;
-/** A file replay's frames still to be played. */
-let frames: ReplayFrame[] = [];
 /** Bumped by every mode switch: an answer still pending across one is dropped. */
 let epoch = 0;
 let started = false;
 
-/** Wire the window's sleep, the data loop (from MapLoad) and the file replay. Call once. */
+/** Wire the tab's sleep and the data loop (from MapLoad). Call once. */
 export function initData(): void {
   if (started) return;
   started = true;
@@ -57,7 +53,6 @@ export function initData(): void {
     mapLoaded = true;
     schedule(0);
   });
-  void startFileReplay();
 }
 
 /** Run the loop once per pace.interval, instead of waking every 100 ms to check. */
@@ -69,7 +64,6 @@ function schedule(delay: number): void {
 async function run(): Promise<void> {
   schedule(pace.interval);
   if (variable.play_mode === 0) runLive();
-  else if (variable.play_mode === 3) await playFrame();
   else await pollReplay();
 }
 
@@ -135,43 +129,10 @@ async function pollReplay(): Promise<void> {
   if (rts) variable.cache.last_data_time = realNow();
 }
 
-/** Recorded frames in the replay folder are played at once, in place of live data. */
-async function startFileReplay(): Promise<void> {
-  const asked = epoch;
-  const found = await listFrames();
-  if (asked !== epoch || !found.length) return;
-  log.info(`找到 ${found.length} 個重播檔（replay/），進入檔案重播`);
-  frames = found;
-  switchPlayMode(3, { start_time: found[0].time, local_time: 0 });
-  events.emit("ReplayStateChange", { active: true });
-}
-
-/** A file replay: the next frame, or back to live after the last. */
-async function playFrame(): Promise<void> {
-  const frame = frames.shift();
-  if (!frame) {
-    switchPlayMode(0, { start_time: 0, local_time: 0 });
-    events.emit("ReplayStateChange", { active: false });
-    return;
-  }
-  const asked = epoch;
-  try {
-    const text = await readFrame(frame);
-    if (asked !== epoch) return;
-    const { rts, eew, intensity } = JSON.parse(text);
-    setRts(rts);
-    processEew(eew);
-    processIntensity(intensity);
-  } catch (e) {
-    log.warn(`重播檔 replay/${frame.name} 讀不出來，跳過：`, e);
-  }
-}
-
 // ─── the switch ─────────────────────────────────────────────────────────────
 
 /**
- * The one way between live and replay, whichever replay it is — a report's
- * (HTTP) or a folder of frames (file). Nothing crosses the boundary: no
+ * The one way between live and a replay. Nothing crosses the boundary: no
  * stream or request, no domain object, alert cache or per-module history
  * (every module clears its own on DataModeReset), and no sound or speech.
  */
