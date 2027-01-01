@@ -10,10 +10,6 @@ target/
 *.tsbuildinfo
 *.local
 
-# Tauri
-**/src-tauri/gen/
-**/src-tauri/icons/_base1024.png
-
 # Python
 __pycache__/
 

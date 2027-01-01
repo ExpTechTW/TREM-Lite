@@ -9,7 +9,7 @@ import { features, level, loadModel, MODEL_SHA256, N_FEAT, pgaClass, pgvClass, p
 const ONNX = readFileSync(join(import.meta.dir, "../static/models/intensity_ml_v2.onnx"));
 /** The reference shared with the desktop evaluator (ml_intensity_golden.py). */
 const GOLDEN = JSON.parse(
-  readFileSync(join(import.meta.dir, "../../../apps/desktop/src-tauri/testdata/ml_intensity_golden.json"), "utf8"),
+  readFileSync(join(import.meta.dir, "../../../apps/desktop/testdata/ml_intensity_golden.json"), "utf8"),
 ) as {
   cases: {
     mag: number;

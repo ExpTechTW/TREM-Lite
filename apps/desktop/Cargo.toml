@@ -1,0 +1,99 @@
+[package]
+name = "trem-lite"
+version = "26.1.0-26w39a"
+description = "Taiwan Real-time Earthquake Monitoring"
+authors = ["ExpTechTW <ExpTech.tw@gmail.com>"]
+edition = "2021"
+rust-version = "1.95"
+publish = false
+
+[dependencies]
+# The window, its GL context, and the immediate-mode widgets painted into it.
+# The app drives these four itself (src/shell) rather than through eframe: an
+# alert has to reach a window that is hidden, and a frame loop stops there.
+winit = { version = "0.30.13", default-features = false, features = ["x11", "wayland", "wayland-dlopen", "rwh_06"] }
+glutin = { version = "0.32.3", default-features = false, features = ["egl", "glx", "x11", "wayland", "wgl"] }
+glutin-winit = { version = "0.5", default-features = false, features = ["egl", "glx", "x11", "wayland", "wgl"] }
+# egui_glow's version, not the newest.
+glow = "0.17"
+egui = { version = "0.38.1", default-features = false }
+egui-winit = { version = "0.38.1", default-features = false, features = ["clipboard", "x11", "wayland"] }
+egui_glow = { version = "0.38.1", default-features = false }
+# The map (src/map): polygons into triangles, and the PNG tiles and icons.
+earcut = "0.4.13"
+png = "0.18"
+
+# src/logging: the `log` facade with a writer of its own, hourly files under
+# a date tree as trem-monitor keeps them; chrono for the local time.
+log = { version = "0.4", features = ["std"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+serde_yaml = "0.9"
+
+# 0.23 brings cpal 0.18, whose default-device stream reports when the system
+# default output changes or goes away (src/audio reopens on it). Only MP3 clips
+# are played, so the other decoders and recording stay off.
+rodio = { version = "0.23", default-features = false, features = ["playback", "mp3"] }
+
+# `gzip` is required: the HTTP proxy (src/http) forces `Accept-Encoding: gzip`
+# on every outbound request and relies on reqwest's transparent decoding.
+# TLS is rustls on ring, which needs neither OpenSSL nor cmake to build.
+reqwest = { version = "0.13.6", default-features = false, features = ["rustls-no-provider", "http2", "charset", "gzip", "stream", "system-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+futures-util = { version = "0.3", default-features = false }
+
+# HTTP proxy cache: SQLite holds the ETag/body store (bundled so no system
+# libsqlite3 is needed on any build host), flate2 does the max-level gzip that
+# every cached body is stored under.
+rusqlite = { version = "0.37", features = ["bundled"] }
+flate2 = "1"
+
+# Network and timers only (src/rt.rs). The UI and the engine have their own threads.
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros", "io-util"] }
+# Checks the downloaded intensity model (ml_intensity.rs).
+sha2 = "0.10"
+# OTA (src/updater): a package's signature, when downloaded and again before
+# it is installed.
+minisign-verify = "0.2"
+base64 = "0.22"
+semver = "1"
+
+# The OS's own directories, version, URL opener and notifications.
+dirs = "7"
+os_info = { version = "3.15", default-features = false }
+open = "5"
+# Before 4.19, which brings a second copy of zbus beside the tray's.
+notify-rust = { version = "~4.18", default-features = false, features = ["z"] }
+# On Linux through D-Bus (`ksni`), so that no GTK is linked for one icon.
+tray-icon = { version = "0.29", default-features = false, features = ["ksni"] }
+
+# awake.rs: keeping the app out of App Nap (macOS) and EcoQoS (Windows).
+# The windows' part of each system: the Dock (src/shell), notifications'
+# names (src/notify.rs), the voice (src/speech.rs).
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "0.3", features = ["NSProcessInfo", "NSString"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSRunningApplication"] }
+
+# One property of the PiP window that winit does not set (src/shell).
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+x11rb = { version = "0.13", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Media_Speech", "Win32_System_Com", "Win32_System_Threading", "Win32_UI_Shell"] }
+winreg = "0.56"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+
+# The intensity model and the tile decoding are slow enough unoptimised to
+# make a development build unusable.
+[profile.dev.package."*"]
+opt-level = 2

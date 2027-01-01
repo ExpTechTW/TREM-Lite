@@ -6,22 +6,20 @@
     "type": "git",
     "url": "https://github.com/ExpTechTW/TREM-Lite.git"
   },
-  "description": "Taiwan Real-time Earthquake Monitoring — web + desktop (Tauri) monorepo",
+  "description": "Taiwan Real-time Earthquake Monitoring — web + native desktop monorepo",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.3.14",
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/web"
   ],
   "scripts": {
-    "dev": "bun run --filter @trem/desktop dev",
+    "dev": "cargo run --manifest-path apps/desktop/Cargo.toml",
     "dev:web": "bun run --filter @trem/web dev",
     "dev:core": "bun run --filter @trem/core dev",
-    "build": "bun run --filter @trem/desktop build",
+    "build": "cargo build --release --manifest-path apps/desktop/Cargo.toml",
     "build:web": "bun run --filter @trem/web build",
-    "build:core": "bun run --filter @trem/core build",
-    "tauri": "bun run --filter @trem/desktop tauri",
     "lint": "bun run --filter @trem/core lint",
     "typecheck": "bun run --filter @trem/core typecheck",
     "test": "bun run --filter @trem/core test"
