@@ -148,10 +148,11 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/check-rust
 
-  # Compile the desktop app on every target/arch we ship (see release.yml).
-  # No installers, so no signing key is needed (works on fork PRs). Public repo
-  # → GitHub-hosted runners (incl. Linux/Windows arm64) are free with unlimited
-  # minutes.
+  # Compile the desktop app on every target/arch we ship, and pack it, as
+  # release.yml does: what only a release run tries is only found broken once it
+  # is on main. Not signed for the updater, so no key is needed (works on fork
+  # PRs). Public repo → GitHub-hosted runners (incl. Linux/Windows arm64) are
+  # free with unlimited minutes.
   #
   # Every pull request, and only the pushes to main that publish no snapshot.
   # A push that does starts release.yml, which compiles the same seven targets
@@ -201,11 +202,18 @@ jobs:
           workspaces: "./apps/desktop -> target"
           key: ${{ matrix.also && 'macos' || matrix.target }}
 
-      - name: Build desktop (compile check)
-        working-directory: apps/desktop
-        run: cargo build --release --locked --target ${{ matrix.target }}
+      # Any version will do: that every file takes it is what is checked.
+      - name: Stamp a version
+        shell: bash
+        env:
+          TREM_SEMVER: 0.0.0-ci
+        run: bash tool/release/version.sh --write
 
-      - name: Build the second target (compile check)
-        if: matrix.also
-        working-directory: apps/desktop
-        run: cargo build --release --locked --target ${{ matrix.also }}
+      - name: Build and pack
+        shell: bash
+        env:
+          TARGETS: ${{ matrix.target }} ${{ matrix.also }}
+        run: |
+          for target in $TARGETS; do
+            bash apps/desktop/packaging/build.sh "$target"
+          done

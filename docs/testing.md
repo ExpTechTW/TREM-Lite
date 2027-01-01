@@ -32,9 +32,9 @@
 | Lint | `cargo clippy --all-targets --manifest-path apps/desktop/Cargo.toml` |
 | 正式版編譯 | `bun run build` |
 
-CI 的桌面版測試只在 Linux 上跑，編譯則涵蓋七個目標：macOS arm64／x64、Linux arm64／x64、Windows arm64／x64／ia32。每個 Pull Request 都會編譯；推上 `main` 時由 `ci.yml` 或 `release.yml` 其中一個編譯，見[版本與發布](release.md)。本機通過只證明本機這個平台，不要寫成所有平台都已驗證。
+CI 的桌面版測試只在 Linux 上跑，編譯則涵蓋七個目標：macOS arm64／x64、Linux arm64／x64、Windows arm64／x64／ia32。每個 Pull Request 都會編譯並打包；推上 `main` 時由 `ci.yml` 或 `release.yml` 其中一個編譯，見[版本與發布](release.md)。本機通過只證明本機這個平台，不要寫成所有平台都已驗證。
 
-CI 不產生安裝檔。改到 `packaging/` 時，在該平台上打包並實際安裝：
+CI 會在每個平台打包，但不會安裝或執行。改到 `packaging/` 時，在該平台上打包並實際安裝：
 
 ```sh
 bash apps/desktop/packaging/build.sh x86_64-unknown-linux-gnu   # 產物在 apps/desktop/target/dist
