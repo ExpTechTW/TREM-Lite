@@ -1,20 +1,19 @@
 name: Check the Rust side
-description: Format and tests of apps/desktop/src-tauri, for a checked-out tree on Ubuntu 22.04
+description: Format and tests of apps/desktop, for a checked-out tree on Ubuntu 22.04
 
 # Shared by ci.yml's `rust` and release.yml's `test-rust`, so a snapshot is held
 # to exactly what a pull request is.
 #
-# The tests open no audio device and reach no server, and a debug build does not
-# embed the frontend, so nothing has to be built first.
+# The tests open no window or audio device and reach no server.
 runs:
   using: composite
   steps:
-    # The ayatana indicator, as release.yml installs: see there for why.
+    # What rodio is linked with. The rest is loaded as the app runs.
     - name: Install Linux dependencies
       shell: bash
       run: |
         sudo apt-get update
-        sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev
+        sudo apt-get install -y libasound2-dev
 
     - name: Setup Rust
       uses: dtolnay/rust-toolchain@stable
@@ -24,14 +23,14 @@ runs:
     - name: Rust cache
       uses: swatinem/rust-cache@v2
       with:
-        workspaces: "./apps/desktop/src-tauri -> target"
+        workspaces: "./apps/desktop -> target"
         # Shared, so that the two jobs, named differently, use one cache.
         shared-key: test
 
     - name: Format
       shell: bash
-      run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml -- --check
+      run: cargo fmt --manifest-path apps/desktop/Cargo.toml -- --check
 
     - name: Tests
       shell: bash
-      run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
+      run: cargo test --locked --manifest-path apps/desktop/Cargo.toml

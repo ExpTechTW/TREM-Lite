@@ -149,9 +149,9 @@ jobs:
       - uses: ./.github/actions/check-rust
 
   # Compile the desktop app on every target/arch we ship (see release.yml).
-  # --no-bundle: no installer/updater bundling, so no signing key is needed
-  # (works on fork PRs) and it's fast. Public repo → GitHub-hosted runners
-  # (incl. Linux/Windows arm64) are free with unlimited minutes.
+  # No installers, so no signing key is needed (works on fork PRs). Public repo
+  # → GitHub-hosted runners (incl. Linux/Windows arm64) are free with unlimited
+  # minutes.
   #
   # Every pull request, and only the pushes to main that publish no snapshot.
   # A push that does starts release.yml, which compiles the same seven targets
@@ -168,39 +168,27 @@ jobs:
           # Both Macs on one machine, as in release.yml.
           - platform: macos-latest
             target: aarch64-apple-darwin
-            args: "--target aarch64-apple-darwin"
             also: x86_64-apple-darwin
           - platform: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
-            args: ""
           - platform: ubuntu-22.04-arm
             target: aarch64-unknown-linux-gnu
-            args: ""
           - platform: windows-latest
             target: x86_64-pc-windows-msvc
-            args: "--target x86_64-pc-windows-msvc"
           - platform: windows-latest
             target: aarch64-pc-windows-msvc
-            args: "--target aarch64-pc-windows-msvc"
           - platform: windows-latest
             target: i686-pc-windows-msvc
-            args: "--target i686-pc-windows-msvc"
 
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v5
 
-      # The ayatana indicator, as release.yml installs: see there for why.
       - name: Install Linux dependencies
         if: startsWith(matrix.platform, 'ubuntu')
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
+          sudo apt-get install -y libasound2-dev
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -210,25 +198,14 @@ jobs:
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: "./apps/desktop/src-tauri -> target"
+          workspaces: "./apps/desktop -> target"
           key: ${{ matrix.also && 'macos' || matrix.target }}
-
-      - name: Cache Bun dependencies
-        uses: actions/cache@v5
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-bun-
-
-      - name: Install dependencies
-        run: bun install
 
       - name: Build desktop (compile check)
         working-directory: apps/desktop
-        run: bun run tauri build --no-bundle ${{ matrix.args }}
+        run: cargo build --release --locked --target ${{ matrix.target }}
 
       - name: Build the second target (compile check)
         if: matrix.also
         working-directory: apps/desktop
-        run: bun run tauri build --no-bundle --target ${{ matrix.also }}
+        run: cargo build --release --locked --target ${{ matrix.also }}

@@ -1,0 +1,4 @@
+# The same bytes on every system. Git for Windows would check text out with
+# CRLF, which the release scripts do not expect: the version was then stamped
+# into Cargo.toml but not Cargo.lock, and every Windows build stopped there.
+* text=auto eol=lf
