@@ -104,7 +104,11 @@ else
   # A snapshot. The letter counts the snapshots already *published* this week,
   # so this build is the next one. Published, not committed: a push carries
   # several commits but produces one build.
-  prefix="${year}w$(printf '%02d' "$week")"
+  #
+  # The year the week belongs to, not the calendar's: 1 January 2027 is in week
+  # 53 of 2026. As `27w53a` it would outrank every snapshot of 2027 after it,
+  # and whoever installed it would be offered none of them.
+  prefix="$(stamp %g)w$(printf '%02d' "$week")"
   n=$(($(git tag --list "${prefix}*" | wc -l | tr -d ' ') + 1))
   label="${prefix}$(letter_for "$n")"
   # Count and tag can disagree — a run whose publish step failed after tagging,
