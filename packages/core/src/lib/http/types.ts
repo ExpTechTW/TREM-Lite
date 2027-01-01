@@ -1,19 +1,16 @@
-/**
- * Shared contract between the HTTP abstraction layer's public API and its
- * per-runtime backends (Tauri proxy / plain browser).
- */
+/** What the HTTP layer takes and gives. */
 
 export type HttpMethod = "GET" | "HEAD" | "POST" | "PUT" | "DELETE";
 
 export interface HttpOptions {
   method?: HttpMethod;
   headers?: Record<string, string>;
-  /** Abort after this many ms. Enforced natively by the Rust proxy. */
+  /** Abort after this many ms. */
   timeout?: number;
   signal?: AbortSignal;
   /**
-   * Persist the response in the SQLite ETag/LRU store (desktop) or allow the
-   * browser HTTP cache to revalidate it (web). Defaults to `true`.
+   * Allow the browser's HTTP cache to keep and revalidate the response.
+   * Defaults to `true`.
    *
    * Pass `false` only for payloads that change on every request — the 1 Hz
    * rts/eew pollers and the node health probes — where a stored copy can never
@@ -28,16 +25,14 @@ export interface HttpOptions {
   maxAge?: number;
 }
 
-/** Metadata the Rust proxy frames ahead of the response body. */
+/** What is known of a response besides its body. */
 export interface HttpMeta {
   status: number;
   ok: boolean;
   url: string;
   headers: Record<string, string>;
-  /** Body was replayed from the cache (fresh, 304 revalidation, or stale-on-error). */
+  /** The body is a kept copy (keptCopies.ts). */
   fromCache: boolean;
-  /** Served without a successful revalidation — may be out of date. */
-  stale: boolean;
 }
 
 export type HttpErrorKind = "TIMEOUT" | "NETWORK_ERROR" | "ABORTED";
@@ -57,8 +52,7 @@ const utf8 = new TextDecoder();
 
 /**
  * A `Response`-shaped result. The surface is deliberately the subset of the
- * DOM `Response` that the app actually uses, so call sites read the same as
- * they did before the proxy existed.
+ * DOM `Response` that the app actually uses.
  */
 export class HttpResponse {
   readonly status: number;
@@ -66,7 +60,6 @@ export class HttpResponse {
   readonly url: string;
   readonly headers: Record<string, string>;
   readonly fromCache: boolean;
-  readonly stale: boolean;
   readonly bytes: Uint8Array;
 
   constructor(meta: HttpMeta, bytes: Uint8Array) {
@@ -75,7 +68,6 @@ export class HttpResponse {
     this.url = meta.url;
     this.headers = meta.headers;
     this.fromCache = meta.fromCache;
-    this.stale = meta.stale;
     this.bytes = bytes;
   }
 
@@ -97,10 +89,4 @@ export class HttpResponse {
   async json<T = unknown>(): Promise<T> {
     return JSON.parse(await this.text()) as T;
   }
-}
-
-export interface HttpBackend {
-  request(url: string, options: HttpOptions): Promise<HttpResponse>;
-  /** Long-lived, never-cached response used for SSE. */
-  stream(url: string, options: HttpOptions): Promise<Response>;
 }

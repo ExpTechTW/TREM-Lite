@@ -1,6 +1,5 @@
 /* ---------------------------------------------------------------------------
-   Legacy-compatible main EEW panel. Keeping these dimensions in semantic CSS
-   makes the main window and the independent PiP webview share one renderer.
+   Legacy-compatible main EEW panel.
    --------------------------------------------------------------------------- */
 .legacy-eew-panel {
   position: absolute;
@@ -72,18 +71,18 @@
 
 /* Tailwind's preflight changes every element to border-box, while the legacy
    EEW body relied on content-box. Preserve its measured 336px outer panel
-   width without changing the compact PiP renderer. */
-.legacy-eew-panel:not(.is-pip) > .legacy-eew-body {
+   width. */
+.legacy-eew-panel > .legacy-eew-body {
   box-sizing: content-box;
 }
 
 /* Match the legacy flex-shrink result inside the fixed 72px EEW detail row. */
-.legacy-eew-panel:not(.is-pip) .legacy-eew-intensity-wrap,
-.legacy-eew-panel:not(.is-pip) .legacy-eew-more {
+.legacy-eew-panel .legacy-eew-intensity-wrap,
+.legacy-eew-panel .legacy-eew-more {
   transform: translateY(4.5px);
 }
 
-.legacy-eew-panel:not(.is-pip) .legacy-eew-intensity {
+.legacy-eew-panel .legacy-eew-intensity {
   height: 70px;
 }
 

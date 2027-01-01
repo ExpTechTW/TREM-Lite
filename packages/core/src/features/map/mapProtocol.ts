@@ -1,10 +1,9 @@
 /**
- * Routes MapLibre's tile/glyph traffic through the HTTP proxy.
+ * Routes MapLibre's tile/glyph traffic through the HTTP layer.
  *
- * Without this the tiles are fetched by MapLibre itself — on desktop that means
- * the WebView's own network stack, which bypasses every guarantee this layer
- * makes. Tiles are also the biggest beneficiary of the cache: large,
- * essentially static, and wanted again at every launch. They cannot be
+ * Without this the tiles are fetched by MapLibre itself, which bypasses every
+ * guarantee that layer makes. Tiles are also the biggest beneficiary of the
+ * cache: large, essentially static, and wanted again at every visit. They cannot be
  * revalidated — the tile server sends `no-store` and a Last-Modified that moves
  * forward every minute or so, so a conditional request downloads them afresh —
  * so they are kept for TILE_FRESH_MS and served from the cache meanwhile

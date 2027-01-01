@@ -1,90 +1,42 @@
-import { useState } from "react";
-import { Channel, invoke } from "@tauri-apps/api/core";
-import { arch, type as osType, version as osVersion } from "@tauri-apps/plugin-os";
-import { Copy, Download, FolderOpen } from "lucide-react";
+import { Copy, Download } from "lucide-react";
 
-import { inTauri } from "@/lib/env";
 import { exportLogs } from "@/lib/logger/logStore";
-import { versionLabel } from "@/lib/version";
 
-import { Group, Row, Toggle } from "./controls";
+import { Group, Row } from "./controls";
 import type { Settings } from "./settings";
 
 const REPO = "https://github.com/ExpTechTW/TREM-Lite";
 
-/** 關於: version and updates, logs, data sources, links, and the reset. */
+/** 關於: version, logs, data sources, links, and the reset. */
 export function AboutPage({
-  box,
   say,
-  version,
   confirmReset,
   onConfirmReset,
   onReset,
 }: Settings & {
-  /** Empty on the web. */
-  version: string;
   /** The reset asks once more before it is done. */
   confirmReset: boolean;
   onConfirmReset: (asking: boolean) => void;
   onReset: () => void;
 }) {
-  const [system] = useState(systemName);
   return (
     <>
-      <Group title="版本" note={inTauri ? "新版本會在背景自動下載。" : undefined}>
+      <Group title="版本">
         <Row label="TREM Lite">
-          <div className="settings-actions">
-            <span className="settings-value">{version || "網頁版"}</span>
-            {inTauri && (
-              <button type="button" onClick={() => void checkUpdate(say)}>
-                檢查更新
-              </button>
-            )}
-          </div>
+          <span className="settings-value">網頁版</span>
         </Row>
-        {inTauri && (
-          <>
-            <Toggle
-              label="自動重新啟動以完成更新"
-              hint="新版本下載後，在沒有地震事件時自動重新啟動並套用；關閉則等下次開啟時套用"
-              {...box("update-auto-restart")}
-            />
-            <Toggle
-              label="更新完成後自動開啟主視窗"
-              hint="重新啟動套用更新後把主視窗叫回前景；開機時在背景啟動或原本縮在系統匣的電腦，更新完也會打開，直播擷取才不會中斷"
-              {...box("update-show-window")}
-            />
-          </>
-        )}
-        {system && (
-          <Row label="系統">
-            <span className="settings-value">{system}</span>
-          </Row>
-        )}
         <Row label="回報問題時附上版本與系統">
-          <button
-            type="button"
-            onClick={() => void copyText(`TREM Lite ${version || "(web)"}\n${system || navigator.userAgent}`, say)}
-          >
+          <button type="button" onClick={() => void copyText(`TREM Lite (web)\n${navigator.userAgent}`, say)}>
             <Copy aria-hidden />
             複製
           </button>
         </Row>
-        {inTauri ? (
-          <Row label="日誌（最近 7 天，每小時一份）">
-            <button type="button" onClick={() => void openLogFolder(say)}>
-              <FolderOpen aria-hidden />
-              開啟資料夾
-            </button>
-          </Row>
-        ) : (
-          <Row label="日誌（存在這個瀏覽器，最近 7 天內）">
-            <button type="button" onClick={() => void downloadLogs(say)}>
-              <Download aria-hidden />
-              下載
-            </button>
-          </Row>
-        )}
+        <Row label="日誌（存在這個瀏覽器，最近 7 天內）">
+          <button type="button" onClick={() => void downloadLogs(say)}>
+            <Download aria-hidden />
+            下載
+          </button>
+        </Row>
       </Group>
       <Group title="資料來源">
         <Row label="地震預警、地震報告">
@@ -128,36 +80,7 @@ export function AboutPage({
   );
 }
 
-function systemName(): string {
-  if (!inTauri) return "";
-  try {
-    return `${osType()} ${osVersion()} (${arch()})`;
-  } catch {
-    return ""; // unavailable for a moment during a dev reload
-  }
-}
-
 type Say = Settings["say"];
-
-async function checkUpdate(say: Say): Promise<void> {
-  say("正在檢查更新…");
-  try {
-    const progress = new Channel<{ downloaded: number; total: number | null }>();
-    progress.onmessage = ({ downloaded, total }) =>
-      say(`下載更新中…${total ? ` ${Math.round((downloaded / total) * 100)}%` : ""}`);
-    const result = await invoke<{ status: "upToDate"; current: string } | { status: "staged"; version: string }>(
-      "update_check",
-      { onProgress: progress },
-    );
-    say(
-      result.status === "staged"
-        ? `已下載 ${versionLabel(result.version)}，下次啟動時更新`
-        : `已是最新版本（${versionLabel(result.current)}）`,
-    );
-  } catch (error) {
-    say(`檢查更新失敗：${String(error)}`);
-  }
-}
 
 async function copyText(text: string, say: Say): Promise<void> {
   try {
@@ -168,15 +91,7 @@ async function copyText(text: string, say: Say): Promise<void> {
   }
 }
 
-async function openLogFolder(say: Say): Promise<void> {
-  try {
-    await invoke("logs_open");
-  } catch {
-    say("無法開啟日誌資料夾");
-  }
-}
-
-/** The web's logs: every hour kept, in one file. */
+/** Every hour of the log kept, in one file. */
 async function downloadLogs(say: Say): Promise<void> {
   const text = await exportLogs();
   if (!text) return say("還沒有日誌");

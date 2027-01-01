@@ -1,11 +1,4 @@
-/**
- * 寫下一行日誌：桌面版送到 Rust（src-tauri/src/logging），網頁版存進 localStorage
- * （logStore.ts），開發時與網頁版另外印到 console。
- */
-import { invoke } from "@tauri-apps/api/core";
-
-import { inTauri } from "@/lib/env";
-
+/** 寫下一行日誌：存進 localStorage（logStore.ts），另外印到 console。 */
 import { appendLine } from "./logStore";
 
 export type Level = "trace" | "debug" | "info" | "warn" | "error";
@@ -42,7 +35,7 @@ export function describe(value: unknown): string {
 export const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
- * 一行的開頭 `[HH:MM:SS.mmm][LEVEL][模組]:`；接上 ` 訊息\n` 就是整行，與 Rust 端
+ * 一行的開頭 `[HH:MM:SS.mmm][LEVEL][模組]:`；接上 ` 訊息\n` 就是整行，與桌面版
  * 寫出來的一模一樣。
  */
 function lineHead(t: number, level: Level, scope: string): string {
@@ -51,48 +44,18 @@ function lineHead(t: number, level: Level, scope: string): string {
   return `[${time}][${level.toUpperCase()}][${scope}]:`;
 }
 
-/** 送往 Rust 的一行：時間、等級、模組、訊息（欄位名縮短，因為每行都要送）。 */
-interface WireLine {
-  t: number;
-  l: Level;
-  s: string;
-  m: string;
-}
-
-let pending: WireLine[] = [];
-
-function send(): void {
-  const lines = pending;
-  pending = [];
-  void invoke("log_write", { lines }).catch(() => {
-    /* 寫不進去也不能讓日誌自己變成錯誤來源 */
-  });
-}
-
 export function writeLog(level: Level, scope: string, args: unknown[]): void {
-  const t = Date.now();
-  // 網頁版寫下的每一行也都印到 console，開頭排一次兩邊共用；桌面版的正式版
-  // 兩者都不用（Rust 自己排版），不排。
-  const toConsole = DEV || (!inTauri && level !== "trace");
-  const head = toConsole ? lineHead(t, level, scope) : "";
+  if (level === "trace" && !DEV) return;
+  const head = lineHead(Date.now(), level, scope);
   if (level !== "trace") {
     let message = args.map(describe).join(" ");
     if (message.length > MAX_MESSAGE) {
       message = `${message.slice(0, MAX_MESSAGE)}…（截斷，原長 ${message.length} 字）`;
     }
-    if (inTauri) {
-      // 同一個工作階段裡的行合成一次 IPC；用 microtask 而不是計時器，隱藏的
-      // 視窗裡也不會被延後。
-      if (!pending.length) queueMicrotask(send);
-      pending.push({ t, l: level, s: scope, m: message });
-    } else {
-      appendLine(`${head} ${message}\n`);
-    }
+    appendLine(`${head} ${message}\n`);
   }
 
-  if (toConsole) {
-    if (level === "error") rawConsole.error(head, ...args);
-    else if (level === "warn") rawConsole.warn(head, ...args);
-    else rawConsole.log(head, ...args);
-  }
+  if (level === "error") rawConsole.error(head, ...args);
+  else if (level === "warn") rawConsole.warn(head, ...args);
+  else rawConsole.log(head, ...args);
 }

@@ -29,7 +29,7 @@
     border-bottom: 1px solid var(--panel-border);
   }
 
-  .legacy-eew-panel:not(.is-pip) {
+  .legacy-eew-panel {
     grid-area: map;
     right: 0 !important;
     min-width: 0 !important;
@@ -40,39 +40,39 @@
   }
 
   /* Idle, the card is its title line: the map gets the rest. */
-  .legacy-eew-panel.is-idle:not(.is-pip) > .legacy-eew-body {
+  .legacy-eew-panel.is-idle > .legacy-eew-body {
     display: none !important;
   }
 
-  .legacy-eew-panel:not(.is-pip) .legacy-eew-title {
+  .legacy-eew-panel .legacy-eew-title {
     font-size: 13px !important;
   }
 
-  .legacy-eew-panel:not(.is-pip) > .legacy-eew-body {
+  .legacy-eew-panel > .legacy-eew-body {
     min-width: 0 !important;
     min-height: 0 !important;
     padding: 6px !important;
   }
 
-  .legacy-eew-panel:not(.is-pip) .legacy-eew-intensity {
+  .legacy-eew-panel .legacy-eew-intensity {
     width: 50px !important;
     height: 50px !important;
     font-size: 30px !important;
   }
 
-  .legacy-eew-panel:not(.is-pip) .legacy-eew-intensity-label {
+  .legacy-eew-panel .legacy-eew-intensity-label {
     font-size: 10px !important;
   }
 
-  .legacy-eew-panel:not(.is-pip) .legacy-eew-location {
+  .legacy-eew-panel .legacy-eew-location {
     font-size: 17px !important;
   }
 
-  .legacy-eew-panel:not(.is-pip) .legacy-eew-measure-label {
+  .legacy-eew-panel .legacy-eew-measure-label {
     font-size: 16px !important;
   }
 
-  .legacy-eew-panel:not(.is-pip) .legacy-eew-measure-value {
+  .legacy-eew-panel .legacy-eew-measure-value {
     margin-top: 4px !important;
     font-size: 17px !important;
   }

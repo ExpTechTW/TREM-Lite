@@ -1,15 +1,7 @@
-/** A file replay's frames, and how the data loop slows for an archive that does not answer. */
+/** How the data loop slows for an archive that does not answer. */
 import { afterAll, expect, spyOn, test } from "bun:test";
 
-import { framesIn } from "../src/features/data/fileReplay";
 import { LoopPace } from "../src/features/data/loopPace";
-
-test("frames are the files named by a time, oldest first", () => {
-  expect(framesIn(["2000.json", "notes.txt", "1000.json", "0.json", "12a.json", "99999999999999999999.json", "300.json.bak"])).toEqual([
-    { name: "1000.json", time: 1000 },
-    { name: "2000.json", time: 2000 },
-  ]);
-});
 
 let clock = 0;
 const perf = spyOn(performance, "now").mockImplementation(() => clock);

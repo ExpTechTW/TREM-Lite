@@ -1,7 +1,6 @@
 /**
- * Regional routing for the web build — what `apps/desktop/src-tauri/src/
- * http/endpoints.rs` does for the desktop app inside the Rust proxy. The two
- * tables must agree.
+ * Regional routing — what `apps/desktop/src/http/endpoints.rs` does for the
+ * desktop app. The two tables must agree.
  *
  * Every ExpTech service is published under a DNS-balanced name and once per
  * region. The app writes the balanced name and this swaps in the pool's active

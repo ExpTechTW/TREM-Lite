@@ -2,10 +2,8 @@
 // The scrollable list UI moves to a React overlay (overlays/ReportPanel.tsx);
 // this module wires the earthquake reports together: the list (reportList.ts),
 // which of them the map shows (shownReport.ts) and how (reportMap.ts).
-import { openUrl as openExternal } from "@tauri-apps/plugin-opener";
 
 import { startReplay, stopReplay } from "@/features/replay/replay";
-import { inTauri } from "@/lib/env";
 import { events } from "@/lib/events";
 import type { ReportListItem } from "@/lib/types";
 import { variable } from "@/lib/variable";
@@ -30,8 +28,7 @@ export function openReportUrl(item: ReportListItem): void {
   const url = item.trem
     ? `https://api.exptech.dev/file/trem_info.html?id=${item.trem}`
     : `https://www.cwa.gov.tw/V8/C/E/EQ/EQ${reportId}.html`;
-  if (inTauri) void openExternal(url);
-  else window.open(url, "_blank", "noopener,noreferrer");
+  window.open(url, "_blank", "noopener,noreferrer");
 }
 
 /** Toggle replay of a report's time window (mirrors the list replay button). */

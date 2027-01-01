@@ -211,7 +211,7 @@ export function initRts(): void {
 
   // 無地震時的地圖改了就立刻重畫。地震進行中不換畫面，回到閒置的下一幀會用新的選擇。
   let idleShown = idleMap();
-  void onConfigUpdated(() => {
+  onConfigUpdated(() => {
     const next = idleMap();
     if (next === idleShown) return;
     idleShown = next;

@@ -72,7 +72,7 @@ export async function attempt(r: Route, options: HttpOptions): Promise<Response>
   }
 }
 
-/** Tries per request, the first included — the proxy's rule (src-tauri/src/http). */
+/** Tries per request, the first included — the desktop app's rule (apps/desktop/src/http). */
 const MAX_ATTEMPTS = 3;
 /** The first backoff; each retry on the same node waits twice the last. */
 const BACKOFF_BASE_MS = 300;
@@ -98,7 +98,7 @@ const sleep = (ms: number, signal?: AbortSignal) =>
   });
 
 /**
- * As the desktop's proxy does: no answer, a 5xx or a 429 is tried again, up to
+ * As the desktop app does: no answer, a 5xx or a 429 is tried again, up to
  * MAX_ATTEMPTS times within the caller's timeout — at once on another healthy
  * node when there is one, else after an exponential backoff, or the server's
  * Retry-After.

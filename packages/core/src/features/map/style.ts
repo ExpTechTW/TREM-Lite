@@ -8,9 +8,8 @@ import { COLOR } from "@/lib/constants";
 // style. The DEM tiles are native Mapbox Terrain-RGB, so MapLibre can render
 // the relief directly without an app-side elevation conversion.
 // Tile/glyph traffic is rewritten onto the `trem://` protocol so it goes
-// through the HTTP proxy instead of the WebView's own network stack. Tiles
-// are the biggest winner from the 250 MB ETag LRU: large, near-static, and
-// re-requested every launch.
+// through the HTTP layer (mapProtocol.ts), which keeps it: large, near-static,
+// and wanted again at every visit.
 const BASEMAP_TILE_URL = proxied("https://static.lb.exptech.dev/api/v1/map/tiles/{z}/{x}/{y}.pbf");
 const BASEMAP_SOURCE_MAX_ZOOM = 9;
 const TERRAIN_TILE_URL = proxied("https://static.lb.exptech.dev/api/v1/map/terrain/{z}/{x}/{y}.png");

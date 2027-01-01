@@ -6,7 +6,6 @@ import { eewAreaIntensity, prepareIntensityModel, type EewArea } from "@/domain/
 import { placeName, townOf } from "@/domain/towns";
 import { paintTowns } from "@/features/map/towns";
 import { INTENSITY_LIST } from "@/lib/constants";
-import { inTauri } from "@/lib/env";
 import { events } from "@/lib/events";
 import { createLogger, fmtDur } from "@/lib/logger";
 import type { EewData } from "@/lib/types";
@@ -114,8 +113,8 @@ function warnCities(towns: Record<string, number>): void {
 }
 
 export function initEstimate(): void {
-  // The web fetches and builds the model now, not when the first EEW comes.
-  if (!inTauri) void prepareIntensityModel().catch(() => {});
+  // Fetch and build the model now, not when the first EEW comes.
+  void prepareIntensityModel().catch(() => {});
   events.on("EewRelease", ({ data }) => void updateEstimate(data));
   events.on("EewUpdate", ({ data }) => void updateEstimate(data));
   events.on("EewEnd", ({ data }) => {

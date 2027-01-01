@@ -1,5 +1,5 @@
 /**
- * 網頁版的日誌檔：localStorage，版面照桌面版的 logs/YYYY/MM/DD/HH.log(.gz)。
+ * 日誌檔：localStorage，版面照桌面版的 logs/YYYY/MM/DD/HH.log(.gz)。
  *
  *   trem.log/2026/09/29/03.log.0   正在寫的小時；每段最多 CHUNK 字，寫滿換下一段
  *   trem.log/2026/09/29/02.log.gz  過去的小時，gzip 後以 base64 存放
@@ -12,8 +12,6 @@
  * 報告的快取，所以日誌總量另有上限 LIMIT，超過就從最舊的小時刪起——兩條規則先到
  * 的那條生效。
  */
-import { inTauri } from "@/lib/env";
-
 const PREFIX = "trem.log/";
 /** 一段最多幾個字元。 */
 const CHUNK = 32 * 1024;
@@ -223,9 +221,9 @@ export async function exportLogs(): Promise<string> {
   return out.join("");
 }
 
-/** 網頁版才用得到；桌面版的日誌在 Rust 那邊整理。 */
+/** 開始定期整理：載入後一次，之後每小時。 */
 export function startLogStore(onTidy: (done: { zipped: number; removed: number }) => void): void {
-  if (inTauri || typeof window === "undefined") return;
+  if (typeof window === "undefined") return;
   const run = () =>
     void tidy().then((done) => {
       if (done.zipped || done.removed) onTidy(done);

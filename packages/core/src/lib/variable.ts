@@ -50,7 +50,7 @@ export interface TremVariable {
     eew: EewData[];
     lpgm: LpgmReport[];
   };
-  /** 0 realtime (SSE) | 2 replay (HTTP) | 3 replay (file). 1, legacy's WebSocket mode, is never set. */
+  /** 0 realtime (SSE) | 2 replay (HTTP). The desktop app has a third, 3: a replay from files. */
   play_mode: number;
   replay: { start_time: number; local_time: number };
   /** Hex-id stations of the rts.v1 feed (see features/data/resource.ts). */
@@ -112,9 +112,9 @@ export const variable: TremVariable = {
   },
 };
 
-/** A replay, from the server or from a file, drives the app instead of the live feed. */
+/** A replay drives the app instead of the live feed. */
 export function inReplay(): boolean {
-  return variable.play_mode === 2 || variable.play_mode === 3;
+  return variable.play_mode === 2;
 }
 
 /**

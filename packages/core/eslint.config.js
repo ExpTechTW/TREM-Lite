@@ -23,8 +23,8 @@ export default tseslint.config(
       "@typescript-eslint/no-explicit-any": "off",
 
       // All network access must go through the HTTP abstraction layer
-      // (src/lib/http), which owns forced gzip, ETag revalidation and the
-      // 250 MB SQLite LRU. Direct transports bypass every one of those.
+      // (src/lib/http), which picks the regional node, retries and keeps
+      // copies. Direct transports bypass every one of those.
       "no-restricted-globals": [
         "error",
         {
@@ -40,25 +40,11 @@ export default tseslint.config(
           message: "Use `http.stream()` from @/lib/http for server-sent events.",
         },
       ],
-      "no-restricted-imports": [
-        "error",
-        {
-          paths: [
-            {
-              name: "@tauri-apps/plugin-http",
-              message: "Only src/lib/http may use plugin-http; import `http` from @/lib/http.",
-            },
-          ],
-        },
-      ],
     },
   },
   {
     // The abstraction layer itself is the one place that owns the transports.
     files: ["src/lib/http/**/*.ts"],
-    rules: {
-      "no-restricted-globals": "off",
-      "no-restricted-imports": "off",
-    },
+    rules: { "no-restricted-globals": "off" },
   },
 );

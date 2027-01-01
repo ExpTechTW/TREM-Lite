@@ -2,19 +2,16 @@
  * EEW predicted intensity per town, from the ML model v2
  * (intensity_ml_v2.onnx).
  *
- * On desktop it runs in Rust (src-tauri/src/math.rs, ml_intensity.rs), which
- * downloads the model on first launch. On the web it runs in a worker
- * (mlWorker.ts, mlIntensity.ts — the same evaluator, to the bit): the model
- * comes from the web build itself (packages/core/static/models), is checked
- * against its SHA-256 and kept in Cache Storage, so it is downloaded once.
+ * It runs in a worker (mlWorker.ts, mlIntensity.ts — the desktop app's
+ * evaluator, to the bit): the model comes from the web build itself
+ * (packages/core/static/models), is checked against its SHA-256 and kept in
+ * Cache Storage, so it is downloaded once.
  *
- * static/models keeps intensity_ml_v1.onnx too: desktop builds before v2 and
- * DPIP download it from GitHub Pages / jsDelivr by that name.
+ * The desktop app downloads its copy from static/models too, by way of
+ * GitHub Pages / jsDelivr. intensity_ml_v1.onnx is kept there for desktop
+ * builds before v2 and DPIP, which ask for it by that name.
  */
-import { invoke } from "@tauri-apps/api/core";
-
 import { region, regionReady } from "@/domain/region";
-import { inTauri } from "@/lib/env";
 import { http } from "@/lib/http";
 import { createLogger } from "@/lib/logger";
 
@@ -32,13 +29,6 @@ export interface EewArea {
   /** town code -> { dist, level } */
   area: Record<number, EewAreaEntry>;
 }
-
-export function eewAreaIntensity(lat: number, lon: number, depth: number, mag: number): Promise<EewArea> {
-  if (inTauri) return invoke<EewArea>("eew_area_intensity", { lat, lon, depth, mag });
-  return webArea(lat, lon, depth, mag);
-}
-
-// ─── Web ─────────────────────────────────────────────────────────────────────
 
 const log = createLogger("ml");
 const MODEL_URL = `${import.meta.env.BASE_URL}models/intensity_ml_v2.onnx`;
@@ -92,7 +82,7 @@ async function start(): Promise<Worker> {
     const buffer = bytes.slice().buffer;
     worker.postMessage({ type: "model", bytes: buffer, towns }, [buffer]);
   });
-  log.info("ML 震度模型就緒（網頁版在 worker 裡計算）");
+  log.info("ML 震度模型就緒（在 worker 裡計算）");
   return worker;
 }
 
@@ -110,7 +100,7 @@ export function prepareIntensityModel(): Promise<Worker> {
   return ready;
 }
 
-async function webArea(lat: number, lon: number, depth: number, mag: number): Promise<EewArea> {
+export async function eewAreaIntensity(lat: number, lon: number, depth: number, mag: number): Promise<EewArea> {
   const key = [lat, lon, depth, mag].join();
   if (last?.key === key) return last.result;
   const worker = await prepareIntensityModel();

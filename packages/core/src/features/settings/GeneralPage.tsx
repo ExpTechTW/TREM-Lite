@@ -1,15 +1,12 @@
-import { disable as disableAutostart, enable as enableAutostart } from "@tauri-apps/plugin-autostart";
-
 import { idleMap } from "@/lib/config";
-import { inTauri } from "@/lib/env";
 
 import { Group, Select, Toggle } from "./controls";
 import { StationPicker } from "./StationPicker";
 import type { CityStations } from "./stations";
 import type { Settings } from "./settings";
 
-/** 一般: the station shown on the map, what an idle map shows, the automatic zoom, starting with the system. */
-export function GeneralPage({ config, save, box, say, stations }: Settings & { stations: CityStations[] }) {
+/** 一般: the station shown on the map, what an idle map shows, the automatic zoom. */
+export function GeneralPage({ config, save, box, stations }: Settings & { stations: CityStations[] }) {
   // Stored the other way round: the config says when not to zoom.
   const zoomBlocked = box("graphics-block-auto-zoom");
   return (
@@ -39,38 +36,6 @@ export function GeneralPage({ config, save, box, say, stations }: Settings & { s
           onChange={(on) => zoomBlocked.onChange(!on)}
         />
       </Group>
-      {inTauri && <SystemGroup box={box} say={say} />}
     </>
-  );
-}
-
-function SystemGroup({ box, say }: Pick<Settings, "box" | "say">) {
-  const autostart = box("other-auto-start");
-  const toggleAutostart = async (on: boolean) => {
-    try {
-      await (on ? enableAutostart() : disableAutostart());
-      autostart.onChange(on);
-    } catch (error) {
-      say(`開機啟動設定失敗：${String(error)}`);
-    }
-  };
-  return (
-    <Group title="系統">
-      <Toggle
-        label="開機時自動啟動"
-        hint="登入電腦後自動啟動 TREM Lite"
-        checked={autostart.checked}
-        onChange={(on) => void toggleAutostart(on)}
-      />
-      <div className={`settings-dependent${autostart.checked ? " is-open" : ""}`} inert={!autostart.checked}>
-        <div className="settings-dependent-content">
-          <Toggle
-            label="開機啟動時顯示主視窗"
-            hint="關閉時在背景啟動，可從系統匣開啟主視窗；不影響手動啟動"
-            {...box("autostart-show-window")}
-          />
-        </div>
-      </div>
-    </Group>
   );
 }

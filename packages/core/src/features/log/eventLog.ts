@@ -1,9 +1,9 @@
 /**
  * 把事件匯流排上發生的事記進日誌：預警、震度速報、長週期、報告、測站警報、
- * 重播、視窗、更新……所有模組的事件都經過這裡，一個訂閱就涵蓋全部。
+ * 重播……所有模組的事件都經過這裡，一個訂閱就涵蓋全部。
  *
  * 有描述的事件各自註冊，而且最先註冊（features/index.ts），所以日誌裡先看到
- * 「發生了什麼」，再看到各模組因此做了什麼（音效、語音、視窗）。沒有描述的事件
+ * 「發生了什麼」，再看到各模組因此做了什麼（音效、語音）。沒有描述的事件
  * 由萬用字元接住、以 DEBUG 記下名稱，新加的事件不會悄悄漏記。
  * 每則寫成什麼樣子在 eventText.ts，一秒兩筆的 DataRts 在 rtsLog.ts。
  */
@@ -24,7 +24,6 @@ let hadData = false;
 
 const DESCRIBE: Describe = {
   MapLoad: () => log.info("地圖載入完成"),
-  MainWindowHidden: (hidden) => log.info(hidden ? "主視窗隱藏" : "主視窗顯示"),
   InternetErrorChange: (down) => {
     // The flag is up from the start until the first frame: not a drop.
     if (!hadData) {
@@ -36,7 +35,6 @@ const DESCRIBE: Describe = {
     if (down) log.warn("超過時限沒有收到即時資料，顯示斷線警告");
     else log.info("即時資料恢復，斷線警告解除");
   },
-  UpdateReady: (label) => log.info(`更新 ${label} 已下載，等重新啟動套用`),
   FocusLockChange: (locked) => log.debug(locked ? "使用者移動了地圖，自動聚焦暫停" : "自動聚焦恢復"),
 
   DataRts: (ans) => logRts(ans.data),

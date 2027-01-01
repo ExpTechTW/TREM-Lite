@@ -1,19 +1,17 @@
 /**
- * Browser backend — used by `apps/web`, by the headless-WebKit screenshot
- * harness, and for same-origin bundled assets in every runtime.
+ * The requests themselves, and what is logged of them.
  *
- * There is no SQLite here, so ETag revalidation and gzip are delegated to the
- * browser's own HTTP cache: `cache: "default"` lets it send `If-None-Match`
+ * ETag revalidation and gzip are left to the browser's own HTTP cache: `cache: "default"` lets it send `If-None-Match`
  * and handle the 304, and `Accept-Encoding` is set by the browser itself and
  * is not settable from script. That cache obeys `no-store`, which the map
  * tiles are sent with, so a request with `maxAge` is kept in Cache Storage
- * instead, as the proxy keeps it on desktop.
+ * instead.
  */
 import { createLogger, fmtBytes, fmtDur } from "@/lib/logger";
 
 import { freshCopy, keep } from "./keptCopies";
 import { report, route } from "./regions";
-import { HttpResponse, type HttpBackend } from "./types";
+import { HttpResponse, type HttpOptions } from "./types";
 import { watchBody } from "./watchBody";
 import { aborted, attempt, send } from "./webSend";
 
@@ -39,8 +37,8 @@ function countMapAsset(kept: boolean, ok: boolean, bytes: number): void {
   Object.assign(mapStats, { n: 0, kept: 0, failed: 0, bytes: 0, since: now });
 }
 
-export const webBackend: HttpBackend = {
-  async request(url, options) {
+export const webBackend = {
+  async request(url: string, options: HttpOptions): Promise<HttpResponse> {
     const started = performance.now();
     const method = options.method ?? "GET";
     const mapAsset = isMapAsset(url);
@@ -70,13 +68,13 @@ export const webBackend: HttpBackend = {
         // A kept copy is ours to know about. The browser cache is opaque: it
         // may well have served the rest from disk, but it never says so.
         fromCache: !!kept,
-        stale: false,
       },
       bytes,
     );
   },
 
-  async stream(url, options) {
+  /** Long-lived, never-cached response used for SSE. */
+  async stream(url: string, options: HttpOptions): Promise<Response> {
     const r = route(url);
     const res = await attempt(r, { ...options, store: false, timeout: undefined });
     const target = r.target;

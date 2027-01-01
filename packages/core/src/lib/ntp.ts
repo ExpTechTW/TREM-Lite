@@ -8,16 +8,14 @@
  *   now()      the same, or the replay's clock while a replay runs — the time
  *              the data being shown belongs to
  *
- * Calibration (every CALIBRATE_MS, and at start): the desktop asks Rust
- * (src-tauri/src/ntp.rs — SNTP to time.exptech.com.tw, or HTTP when UDP is
- * blocked); the web asks lb.exptech.dev/ntp over HTTP itself. Both take the NTP
- * offset ((t2 − t1) + (t3 − t4)) / 2. The web cannot read the server's
- * x-ntp-t2/t3 headers across origins, so it uses the body, which is t3, for
- * both t2 and t3 — the server's own time between them is well under a
- * millisecond.
+ * Calibration (every CALIBRATE_MS, and at start) asks lb.exptech.dev/ntp over
+ * HTTP and takes the NTP offset ((t2 − t1) + (t3 − t4)) / 2. A page cannot read
+ * the server's x-ntp-t2/t3 headers across origins, so it uses the body, which
+ * is t3, for both t2 and t3 — the server's own time between them is well under
+ * a millisecond.
  *
- * When neither answers (UDP blocked and the HTTP time server out of reach, or
- * a round trip too slow to trust), the realtime stream's heartbeat, which
+ * When it does not answer, or takes too long for the answer to be trusted, the
+ * realtime stream's heartbeat, which
  * carries the server's unix second, stands in: `adoptServerTime`. Without it a
  * clock a few minutes fast made every EEW look older than 240 s, and all of
  * them were dropped.
@@ -25,9 +23,6 @@
  * Elapsed time (a timeout, a rate) is not wall-clock time: it is measured with
  * performance.now(), which a calibration never moves.
  */
-import { invoke } from "@tauri-apps/api/core";
-
-import { inTauri } from "./env";
 import { http } from "./http";
 import { createLogger } from "./logger";
 import { inReplay, variable } from "./variable";
@@ -62,14 +57,13 @@ export function now(): number {
   return realNow();
 }
 
-async function measure(): Promise<{ offset_ms: number; rtt_ms: number; via: string }> {
-  if (inTauri) return invoke("ntp_sync");
+async function measure(): Promise<{ offset_ms: number; rtt_ms: number }> {
   const t1 = Date.now();
   const res = await http.request(HTTP_NTP, { store: false, timeout: 3_000 });
   const t4 = Date.now();
   const t3 = Number((await res.text()).trim());
   if (!res.ok || !Number.isFinite(t3)) throw new Error(`ntp: HTTP ${res.status}`);
-  return { offset_ms: (t3 - t1 + (t3 - t4)) / 2, rtt_ms: t4 - t1, via: "http" };
+  return { offset_ms: (t3 - t1 + (t3 - t4)) / 2, rtt_ms: t4 - t1 };
 }
 
 /** Measure the offset once; a failed or slow measurement keeps the last one. */
@@ -81,7 +75,7 @@ async function syncClock(): Promise<void> {
     variable.cache.time.offset = r.offset_ms;
     calibratedAt = performance.now();
     log.info(
-      `校時（${r.via}）：本機時鐘差 ${r.offset_ms >= 0 ? "+" : ""}${r.offset_ms.toFixed(1)}ms（上次 ${before.toFixed(1)}ms），來回 ${r.rtt_ms.toFixed(1)}ms`,
+      `校時：本機時鐘差 ${r.offset_ms >= 0 ? "+" : ""}${r.offset_ms.toFixed(1)}ms（上次 ${before.toFixed(1)}ms），來回 ${r.rtt_ms.toFixed(1)}ms`,
     );
   } catch (err) {
     log.warn("校時失敗，沿用上次的時鐘差：", err);

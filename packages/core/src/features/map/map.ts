@@ -46,12 +46,12 @@ function buildMap(container: HTMLElement): MlMap {
 }
 
 /**
- * Lets the map finish loading in a window that starts hidden.
+ * Lets the map finish loading in a tab that starts hidden.
  *
  * MapLibre processes its style — and renders — on animation frames, and a
- * hidden WKWebView fires none. A window autostarted into the tray therefore
- * never loaded its map, and everything waiting on `MapLoad`, the data pipeline
- * included, waited with it. Until the map has loaded, a hidden page gets
+ * hidden page is given none. A tab opened in the background would therefore
+ * never load its map, and everything waiting on `MapLoad`, the data pipeline
+ * included, would wait with it. Until the map has loaded, a hidden page gets
  * timer-driven frames; after that the native ones are restored, and renders
  * simply pause for as long as nothing is on screen.
  *
@@ -84,7 +84,7 @@ function initMap(container: HTMLElement): Promise<MlMap> {
     };
     // Only resolve once the STYLE is actually loaded — feature modules add
     // sources/layers on MapLoad and map.addSource throws if the style isn't ready.
-    // WKWebView's `load`/`idle`/`styledata` timing is flaky, so we accept any of
+    // WebKit's `load`/`idle`/`styledata` timing is flaky, so we accept any of
     // them (all gated on isStyleLoaded) and keep a long last-resort cap.
     map.on("load", () => finish("load"));
     map.on("idle", () => finish("idle"));

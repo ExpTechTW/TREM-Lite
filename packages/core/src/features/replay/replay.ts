@@ -1,8 +1,8 @@
 /**
- * A report's replay. Entering and leaving go through the same switch as the
- * file replay (switchPlayMode), so either way every piece of state — data,
- * alert caches, the RTS ranking and trigger history, overlays, sounds —
- * starts clean on the other side.
+ * A report's replay. Entering and leaving go through one switch
+ * (switchPlayMode), so either way every piece of state — data, alert caches,
+ * the RTS ranking and trigger history, overlays, sounds — starts clean on the
+ * other side.
  * Ported from archive/legacy/src/js/index/core/replay.js.
  */
 import { switchPlayMode } from "@/features/data/data";

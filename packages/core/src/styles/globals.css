@@ -1,4 +1,4 @@
-/* The one stylesheet every window imports. The order is part of the design:
+/* The one stylesheet. The order is part of the design:
    many rules share a specificity, so the later file wins — the window-size
    files must stay after the panels they change. */
 @import "tailwindcss";
@@ -6,22 +6,19 @@
 @import "./theme.css";
 @import "./base.css";
 
-/* The main window's panels, then what changes at each window size. */
+/* The map's panels, then what changes at each window size. */
 @import "./eew-panel.css";
 @import "./legend.css";
 @import "./station-cards.css";
 @import "./report-drawer.css";
-@import "./eew-panel-pip.css";
 @import "./narrow-window.css";
 @import "./phone-portrait.css";
 @import "./short-window.css";
 @import "./status-lights.css";
 
-/* The settings window, on the web a dialog over the map. */
+/* The settings, a dialog over the map. */
 @import "./settings/window.css";
 @import "./settings/rows.css";
 @import "./settings/station-picker.css";
 @import "./settings/controls.css";
 @import "./settings/phone.css";
-
-@import "./pip-window.css";

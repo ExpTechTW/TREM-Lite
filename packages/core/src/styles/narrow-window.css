@@ -2,47 +2,47 @@
 @media (max-width: 980px) {
   /* No height cap: capped at 147 px, the magnitude and depth spilled below
      the card. It grows instead, and the readouts under it sit 1.5rem lower. */
-  .legacy-eew-panel:not(.is-pip) {
+  .legacy-eew-panel {
     box-sizing: content-box;
     min-width: 17rem;
   }
 
-  .legacy-eew-panel:not(.is-pip) .legacy-eew-details {
+  .legacy-eew-panel .legacy-eew-details {
     height: auto;
   }
 
-  .legacy-eew-panel:not(.is-pip) .legacy-eew-title {
+  .legacy-eew-panel .legacy-eew-title {
     margin-right: 5px;
     font-size: 14px;
   }
 
-  .legacy-eew-panel:not(.is-pip) .legacy-eew-body {
+  .legacy-eew-panel .legacy-eew-body {
     min-width: 0;
     min-height: 85px;
     gap: 0;
   }
 
-  .legacy-eew-panel:not(.is-pip) .legacy-eew-intensity {
+  .legacy-eew-panel .legacy-eew-intensity {
     width: 55px;
     height: 55px;
     font-size: 35px;
     line-height: normal;
   }
 
-  .legacy-eew-panel:not(.is-pip) .legacy-eew-location {
+  .legacy-eew-panel .legacy-eew-location {
     font-size: 18px;
   }
 
-  .legacy-eew-panel:not(.is-pip) .legacy-eew-more {
+  .legacy-eew-panel .legacy-eew-more {
     gap: 7px;
   }
 
-  .legacy-eew-panel:not(.is-pip) .legacy-eew-measure-label {
+  .legacy-eew-panel .legacy-eew-measure-label {
     margin-top: 5px;
     font-size: 24px;
   }
 
-  .legacy-eew-panel:not(.is-pip) .legacy-eew-measure-value {
+  .legacy-eew-panel .legacy-eew-measure-value {
     margin-top: 14px;
     min-width: 50px;
     font-size: 20px;
