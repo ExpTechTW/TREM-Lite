@@ -9,7 +9,7 @@
 
 ## 版本號
 
-**不用手改。** `tool/release/version.sh` 從 git 狀態算出所有值，發布流程會寫進各個 `package.json`、`Cargo.toml` 與 `tauri.conf.json`。repo 裡看到的版本號只是佔位。
+**不用手改。** `tool/release/version.sh` 從 git 狀態算出所有值，發布流程會寫進各個 `package.json` 與桌面版的 `Cargo.toml`、`Cargo.lock`。repo 裡看到的版本號只是佔位。
 
 | 值 | 意義 | 正式版 | 快照 |
 |---|---|---|---|
@@ -35,6 +35,32 @@ tool/release/version.sh --json
 |---|---|
 | 正式版 | `releases/latest` 的 `latest.json` |
 | 快照 | 網頁版網站上的 `updater/snapshot.json`，快照發布後由 `web.yml` 更新 |
+
+更新檔都有簽章，簽章不符就不安裝。查詢網址與公鑰在編譯時寫進執行檔（`TREM_UPDATER_ENDPOINT`、`TREM_UPDATER_PUBKEY`）；自己在本機編譯的沒有這兩個值，不會自動更新。
+
+### 第一次發布前：建立簽章金鑰
+
+沒有金鑰，Release workflow 會在一開始就停下來。
+
+1. 產生一組金鑰。私鑰存在指定的檔案，公鑰在旁邊的 `.pub`：
+
+   ```sh
+   bunx @tauri-apps/cli@2.13.1 signer generate -w ~/.trem-lite.key
+   ```
+
+2. 到 GitHub 的 Settings → Secrets and variables → Actions 設定：
+
+   | 種類 | 名稱 | 內容 |
+   |---|---|---|
+   | Secret | `TAURI_SIGNING_PRIVATE_KEY` | 私鑰檔案的內容 |
+   | Secret | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 產生時設的密碼，沒設就不用 |
+   | Variable | `TREM_UPDATER_PUBKEY` | `.pub` 檔案的內容 |
+
+3. 快照的更新資訊放在 GitHub Pages，要先在 Settings → Pages 把 Source 設成 GitHub Actions。
+
+**私鑰要備份。** 弄丟之後，已安裝的版本再也收不到更新，只能請使用者重新下載。簽章格式與 Tauri 時期相同，原本就有金鑰的話沿用即可，已安裝的舊版也能更新過來。
+
+macOS 的簽章與公證另外需要 `APPLE_*` 這幾個 Secret（見 `apps/desktop/packaging/macos/pack.sh`）。沒有也能發布，但使用者第一次開啟時要自行允許。
 
 ## 發布正式版
 

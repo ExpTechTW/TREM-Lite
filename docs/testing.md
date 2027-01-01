@@ -1,16 +1,18 @@
 # 驗證
 
-**CI 通過不等於驗證完成。** CI 檢查 commit 格式、型別、Lint、`.bin` 是否最新、前端與 Rust 測試，以及能不能編譯；畫面、重播、音效與真實資料的行為要自己確認。
+**CI 通過不等於驗證完成。** CI 檢查 commit 格式、型別、Lint、`.bin` 是否最新、網頁版與桌面版的測試，以及能不能編譯；畫面、重播、音效與真實資料的行為要自己確認。
 
-推上 `main` 而會發布快照時，`release.yml` 會在編譯的同時跑同一套前端與 Rust 檢查，**沒過就不發布**，草稿與 tag 會刪除。這只擋得住測試涵蓋到的部分，推送前仍要先在本機跑過。
+推上 `main` 而會發布快照時，`release.yml` 會在編譯的同時跑同一套檢查，**沒過就不發布**，草稿與 tag 會刪除。這只擋得住測試涵蓋到的部分，推送前仍要先在本機跑過。
 
-## 每次都要跑
+## 改到網頁版時
+
+修改 `packages/core` 或 `apps/web`：
 
 | 檢查 | 指令 |
 |---|---|
 | 型別 | `bun run typecheck` |
 | 網頁版建置 | `bun run build:web` |
-| 前端單元測試 | `bun run test` |
+| 單元測試 | `bun run test` |
 | Lint | `bun run lint` |
 
 `bun run lint` 帶有 `--fix`，會直接改檔案，跑完要看一次 diff。只想檢查不想修改，用 CI 跑的這個指令：
@@ -21,21 +23,47 @@
 
 ## 改到桌面端時
 
-修改 `apps/desktop/`、Tauri command、視窗或音效引擎時，再加上：
+修改 `apps/desktop`，或桌面版也會讀的 `packages/core/src/data`、`packages/core/static`：
 
 | 檢查 | 指令 |
 |---|---|
-| 格式 | `cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml -- --check` |
-| Rust 測試 | `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml` |
-| 編譯 | `(cd apps/desktop && bun run tauri build --no-bundle)` |
+| 格式 | `cargo fmt --manifest-path apps/desktop/Cargo.toml -- --check` |
+| 測試 | `cargo test --manifest-path apps/desktop/Cargo.toml` |
+| Lint | `cargo clippy --all-targets --manifest-path apps/desktop/Cargo.toml` |
+| 正式版編譯 | `bun run build` |
 
-CI 的 Rust 測試只在 Linux 上跑，編譯則涵蓋七個目標：macOS arm64／x64、Linux arm64／x64、Windows arm64／x64／ia32。每個 Pull Request 都會編譯；推上 `main` 時由 `ci.yml` 或 `release.yml` 其中一個編譯，見[版本與發布](release.md)。本機通過只證明本機這個平台，不要寫成所有平台都已驗證。
+CI 的桌面版測試只在 Linux 上跑，編譯則涵蓋七個目標：macOS arm64／x64、Linux arm64／x64、Windows arm64／x64／ia32。每個 Pull Request 都會編譯；推上 `main` 時由 `ci.yml` 或 `release.yml` 其中一個編譯，見[版本與發布](release.md)。本機通過只證明本機這個平台，不要寫成所有平台都已驗證。
 
-`--no-bundle` 不會產生安裝檔。改到打包設定時，要等下一次快照發布，再下載安裝檔實際檢查。
+CI 不產生安裝檔。改到 `packaging/` 時，在該平台上打包並實際安裝：
 
-## 截圖與除錯
+```sh
+bash apps/desktop/packaging/build.sh x86_64-unknown-linux-gnu   # 產物在 apps/desktop/target/dist
+```
 
-兩支腳本都用無頭 WebKit，跟 macOS 版的引擎相同。第一次使用前先安裝：`bunx playwright install webkit`。
+### 用模擬的地震執行
+
+`tool/dev/mock-server.mjs` 假扮 ExpTech 的伺服器，送出一場假地震：測站資料、強震即時警報、震度速報與地震報告。
+
+```sh
+bun tool/dev/mock-server.mjs --scene quake --delay 12
+```
+
+另開一個終端機執行桌面版：
+
+```sh
+TREM_HOME=/tmp/trem TREM_MOCK=http://127.0.0.1:8787 bun run dev
+```
+
+| 變數 | 作用 |
+|---|---|
+| `TREM_MOCK` | 把所有請求改送到這個位址。只有開發版（debug build）會看 |
+| `TREM_HOME` | 設定、日誌與快取都放在這個目錄，不動到已安裝的那一份 |
+
+`--scene quiet` 是沒有地震的平常狀態。預設仍向真實伺服器要地圖圖磚，離線時用 `--tiles <目錄>` 指定本機圖磚。
+
+## 網頁版的截圖與除錯
+
+兩支腳本都用無頭 WebKit，跟 Safari 的引擎相同。第一次使用前先安裝：`bunx playwright install webkit`。
 
 ```sh
 bun run dev:core                              # 開發伺服器，port 1420
@@ -71,9 +99,9 @@ node tool/dev/debug-live.mjs [秒數] [輸出檔]     # 接真實資料，印出
 
 三條路徑各自驗證：
 
-- **音效**：桌面版由 Rust 播放，網頁版由 Web Audio 播放，兩邊的規則相同。檢查佇列、優先順序、重疊、音量與設定開關。
-- **語音**：由瀏覽器的 `speechSynthesis` 播放。檢查送進去的完整文字、縣市是否重複、語序，以及「語音播報」開關。只聽到半句時，先看日誌裡實際送出的文字，再判斷是組字錯誤還是系統語音的問題。
-- **系統通知**：只有桌面版。檢查權限、標題與內容；網頁版執行時不能出錯。
+- **音效**：桌面版用 rodio 播放，網頁版用 Web Audio 播放，兩邊的規則相同。檢查佇列、優先順序、重疊、音量與設定開關。
+- **語音**：桌面版用系統語音（Windows 的 SAPI、macOS 的 `say`、Linux 的 `spd-say`），網頁版用瀏覽器的 `speechSynthesis`。檢查送進去的完整文字、縣市是否重複、語序，以及「語音播報」開關。只聽到半句時，先看日誌裡實際送出的文字，再判斷是組字錯誤還是系統語音的問題。
+- **系統通知**：只有桌面版。檢查權限、標題與內容。
 
 ## 資料與連線
 

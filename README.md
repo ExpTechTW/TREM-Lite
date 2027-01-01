@@ -28,7 +28,7 @@ TREM（Taiwan Real-time Earthquake Monitoring，臺灣即時地震監測）是�
 | **強震即時警報** | 中央氣象署的強震即時警報，含 P 波、S 波的傳播範圍、預估最大震度與各鄉鎮的預估震度 |
 | **震度速報** | 地震後由 TREM-Net 測得的各鄉鎮震度，直接疊在地圖上 |
 | **地震報告** | 中央氣象署最新的地震報告與各地震度，可以重播當時的測站、警報與震度 |
-| **語音與音效** | 警報、震度與報告的提示音和語音播報。桌面版的音效在原生程序播放，OBS 視窗擷取不受影響 |
+| **語音與音效** | 警報、震度與報告的提示音和語音播報。桌面版的音效由程式本身播放，OBS 視窗擷取不受影響 |
 | **通知與子母畫面** | 有事件時發出系統通知，並把主視窗叫回前景；主視窗隱藏時也可以改用子母畫面小視窗提醒。都能在設定的「警報」裡調整 |
 | **常駐系統匣** | 關閉視窗後持續監測。預設會隨開機在背景啟動，可在設定的「一般」裡關閉 |
 | **自動更新** | 在背景下載新版本，沒有地震時才自動重新啟動完成更新，不會打斷監測；也可以改成自己決定何時重新啟動 |
@@ -68,7 +68,7 @@ Linux 在下載的資料夾執行 `sudo apt install ./<檔名>.deb`，需要的�
 
 ## 開發
 
-需要 [Bun](https://bun.sh)、[Rust](https://www.rust-lang.org/tools/install)，以及各平台的 [Tauri 系統依賴](https://tauri.app/start/prerequisites/)。
+桌面版只需要 [Rust](https://www.rust-lang.org/tools/install)，Linux 另外要 `libasound2-dev`。網頁版與開發工具需要 [Bun](https://bun.sh)。
 
 ```bash
 git clone https://github.com/ExpTechTW/TREM-Lite.git
@@ -83,17 +83,18 @@ git config core.hooksPath .githooks   # 啟用 commit 規則檢查
 | 啟動網頁版 | `bun run dev:web` |
 | 建置桌面版 | `bun run build` |
 | 建置網頁版 | `bun run build:web` |
-| 型別檢查 | `bun run typecheck` |
-| Lint（會直接修正檔案） | `bun run lint` |
-| 前端單元測試 | `bun run test` |
-| Rust 測試 | `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml` |
+| 網頁版型別檢查 | `bun run typecheck` |
+| 網頁版 Lint（會直接修正檔案） | `bun run lint` |
+| 網頁版測試 | `bun run test` |
+| 桌面版測試 | `cargo test --manifest-path apps/desktop/Cargo.toml` |
+| 用模擬的地震執行桌面版 | 見[驗證](docs/testing.md#用模擬的地震執行) |
 | 重新產生 `.bin` 資料 | `bun tool/data/encode-data.mjs` |
 
 | 目錄 | 內容 |
 |---|---|
-| `packages/core` | 桌面版與網頁版共用的前端：React、MapLibre、地震資料處理 |
-| `apps/desktop` | Tauri v2 桌面版。Rust 負責音效、HTTP 代理與快取、預估震度、自動更新、設定與視窗 |
-| `apps/web` | 網頁版（GitHub Pages） |
+| `apps/desktop` | 桌面版：純 Rust 的原生程式，介面用 egui、地圖直接用 OpenGL 畫，不含瀏覽器 |
+| `packages/core` | 網頁版的程式：React、MapLibre、地震資料處理。鄉鎮資料、音效與強度模型也放在這裡，桌面版會讀 |
+| `apps/web` | 網頁版的建置設定（GitHub Pages） |
 | `tool/` | commit 檢查、版本與發布、資料編碼、開發用的截圖與除錯腳本 |
 | `docs/` | 開發文件 |
 | `archive/` | 不再使用的程式碼。`archive/legacy/` 是 3.x 以前的 Electron 原始碼，僅供參照，不再修改 |
